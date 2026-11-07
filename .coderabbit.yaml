@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+reviews:
+  profile: chill
+  request_changes_workflow: true
+  high_level_summary: true
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    # Keep reviewing every push; the default pauses after five reviewed commits.
+    auto_pause_after_reviewed_commits: 0
+    drafts: false
+    # Feature work lands as stacked pull requests whose base is another feature
+    # branch, so every base branch is reviewed, not only main.
+    base_branches:
+      - ".*"
+    ignore_usernames:
+      - "dependabot[bot]"
+      - "github-actions[bot]"
+
+  path_instructions:
+    - path: "**/*"
+      instructions: >-
+        This service ingests opt-in Product Analytics under HardwareVisualizer's
+        contract v1 (docs/user/product-analytics.md and
+        docs/design/product-analytics.md in shm11C3/HardwareVisualizer). Flag
+        anything that logs or stores a request header, a request body, an IP
+        address, or other connection metadata; anything that stores two State
+        Flags of one installation together, or pairs a day token with a month
+        token or with a dimension; and anything that widens what the service
+        accepts beyond the published contract.
+    - path: "migrations/**"
+      instructions: >-
+        D1 migrations. Check that no table gains a per-installation flag row, a
+        column pairing tokens, or request metadata, and that
+        tests/schema.test.ts pins the new columns.
+    - path: "src/public/**"
+      instructions: >-
+        Public read endpoints. Check the k = 20 suppression: period totals are
+        always published; dimension breakdowns, retention rows, and State Flag
+        rates are withheld below k. Watch for values that let a withheld number
+        be derived from published ones.
+    - path: "schema/**"
+      instructions: &contract-files >-
+        The published JSON Schema and example payloads for contract v1. They
+        must stay equal to src/contract.ts and to the client's examples in
+        HardwareVisualizer.
+    - path: "examples/**"
+      instructions: *contract-files
