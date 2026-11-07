@@ -9,6 +9,8 @@ reviews:
   auto_review:
     enabled: true
     auto_incremental_review: true
+    # Keep reviewing every push; the default pauses after five reviewed commits.
+    auto_pause_after_reviewed_commits: 0
     drafts: false
     # Feature work lands as stacked pull requests whose base is another feature
     # branch, so every base branch is reviewed, not only main.
