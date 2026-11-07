@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { goLiveMonth } from '../config'
 import { utcDay } from '../date'
 import { activeInstallations } from '../public/active-installations'
 import { dayRange, InvalidQuery, monthRange } from '../public/common'
@@ -36,13 +37,15 @@ export function publicRoute(options: AppOptions): Hono<AppEnv> {
     const periodKind = query.period ?? 'day'
     if (periodKind !== 'day' && periodKind !== 'month') throw new InvalidQuery()
     const range = periodKind === 'day' ? dayRange(query, today) : monthRange(query, today)
-    return context.json(await activeInstallations(context.env.DB, periodKind, range, today))
+    return context.json(
+      await activeInstallations(context.env.DB, periodKind, range, today, goLiveMonth(context.env)),
+    )
   })
 
   route.get('/retention', async (context) => {
     const today = utcDay(options.now())
     const range = monthRange(context.req.query(), today)
-    return context.json(await retention(context.env.DB, range, today))
+    return context.json(await retention(context.env.DB, range, today, goLiveMonth(context.env)))
   })
 
   route.get('/feature-usage', async (context) => {

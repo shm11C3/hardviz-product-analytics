@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION_CHANGE_MONTHS, SERVICE_GO_LIVE_MONTH } from '../contract'
+import { CONTRACT_VERSION_CHANGE_MONTHS } from '../contract'
 import { addMonths, enumerate } from '../date'
 import {
   type DataQuality,
@@ -44,12 +44,14 @@ export interface RetentionResponse extends MetricDefinition {
 /**
  * Consent Cohort Retention for cohorts in `range`, at every later month up to
  * `range.to`. Derived from monthly counts only: no installation is linked
- * from one month to the next.
+ * from one month to the next. `launchCohort` is the go-live month (see
+ * src/config.ts).
  */
 export async function retention(
   db: D1Database,
   range: Range,
   today: string,
+  launchCohort: string,
 ): Promise<RetentionResponse> {
   const { results } = await db
     .prepare(
@@ -78,7 +80,7 @@ export async function retention(
         cohort,
         suppressed: false,
         size,
-        launchCohort: cohort === SERVICE_GO_LIVE_MONTH,
+        launchCohort: cohort === launchCohort,
         suspect: suspectReason(quality.suspectPeriods, 'month', cohort),
         months: later.map((month) => ({
           month,
@@ -95,7 +97,7 @@ export async function retention(
   return {
     ...CONSENT_COHORT_RETENTION,
     k: K,
-    launchCohort: SERVICE_GO_LIVE_MONTH,
+    launchCohort,
     versionChangeMonths: CONTRACT_VERSION_CHANGE_MONTHS,
     cohorts,
     dataQuality: quality,

@@ -3,6 +3,8 @@
 interface CloudflareBindings {
   DB: D1Database
   RATE_LIMITER: RateLimit
+  /** `YYYY-MM`; read through goLiveMonth() in src/config.ts. */
+  GO_LIVE_MONTH: string
 }
 
 declare namespace Cloudflare {

@@ -7,6 +7,8 @@
   "description": "Opt-in Product Analytics service for HardwareVisualizer, built with Hono, Cloudflare Workers, D1, and Cron Triggers.",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
+    "preview:local": "npm run db:migrate:local && wrangler dev --test-scheduled",
+    "seed:local": "node scripts/seed-local.mjs",
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "db:create": "wrangler d1 create hardviz-product-analytics",

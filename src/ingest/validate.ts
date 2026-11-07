@@ -16,7 +16,6 @@ import {
   PRODUCT_EVENTS,
   type ProductEvent,
   SCHEMA_VERSION,
-  SERVICE_GO_LIVE_MONTH,
   STATE_FLAGS,
   type StateFlag,
   TOKEN_PATTERN,
@@ -176,8 +175,8 @@ function parseCounters(value: unknown): Counter[] {
   return counters
 }
 
-/** The whole batch, strictly shaped, with `cohortMonth` between go-live and `installation.month`. */
-function parseBatch(value: unknown): Batch {
+/** The whole batch, strictly shaped, with `cohortMonth` between `goLiveMonth` and `installation.month`. */
+function parseBatch(value: unknown, goLiveMonth: string): Batch {
   const raw = exactObject(value, TOP_LEVEL_KEYS)
   check(raw.schemaVersion === SCHEMA_VERSION)
   check(raw.consentVersion === CONSENT_VERSION)
@@ -193,7 +192,7 @@ function parseBatch(value: unknown): Batch {
     installation: parseInstallation(raw.installation),
   }
   // YYYY-MM strings compare in calendar order.
-  check(batch.cohortMonth >= SERVICE_GO_LIVE_MONTH)
+  check(batch.cohortMonth >= goLiveMonth)
   check(batch.cohortMonth <= batch.installation.month)
   if (Object.hasOwn(raw, 'flags')) batch.flags = parseFlags(raw.flags, osFamily)
   if (Object.hasOwn(raw, 'counters')) batch.counters = parseCounters(raw.counters)
@@ -209,11 +208,16 @@ function withinDayWindow(day: string, today: string): boolean {
  * Validates a parsed request body against contract v1. Shape errors are
  * `invalid`; a well-formed batch whose `installation.day` or counter `day` is
  * more than {@link DAY_WINDOW_DAYS} from `today` is `outside_day_window`.
+ * A `cohortMonth` before `goLiveMonth` (see src/config.ts) is `invalid`.
  */
-export function validateBatch(value: unknown, today: string): ValidationResult {
+export function validateBatch(
+  value: unknown,
+  today: string,
+  goLiveMonth: string,
+): ValidationResult {
   let batch: Batch
   try {
-    batch = parseBatch(value)
+    batch = parseBatch(value, goLiveMonth)
   } catch (error) {
     if (error instanceof Invalid) return { ok: false, reason: 'invalid' }
     throw error

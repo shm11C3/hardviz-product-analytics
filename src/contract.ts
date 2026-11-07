@@ -134,11 +134,6 @@ export const MAX_COUNTER_COUNT = 10_000
 /** A `day` is accepted within this many days of the Worker's UTC date. */
 export const DAY_WINDOW_DAYS = 2
 /**
- * The UTC month the service goes live. A `cohortMonth` before it cannot come
- * from a real grant, because no release sends analytics earlier.
- */
-export const SERVICE_GO_LIVE_MONTH = '2026-12'
-/**
  * UTC months in which a new contract version shipped. Installations pause
  * until they renew consent, so those months are labeled in the retention
  * table. Contract v1 is the only version so far.

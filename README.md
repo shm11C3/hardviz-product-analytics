@@ -74,9 +74,9 @@ step is a manual review step on both sides; see the pull request checklist.
 Validation follows the design's service contract: unknown fields are rejected
 at every level; every enum is checked against the published v1 lists; at most
 64 counters and 64 flags; each `count` is an integer from 1 to 10000;
-`cohortMonth` is neither after `installation.month` nor before 2026-12, when the
-service goes live; a `flags` array holds exactly one variant of each exclusive
-group; and `provider_available.*` is accepted only with `osFamily` `windows`.
+`cohortMonth` is neither after `installation.month` nor before the go-live
+month, 2026-12 (the `GO_LIVE_MONTH` var in [`wrangler.jsonc`](wrangler.jsonc));
+a `flags` array holds exactly one variant of each exclusive group; and `provider_available.*` is accepted only with `osFamily` `windows`.
 Each response is added to that day's quality counters by outcome.
 
 ## Retention job
@@ -149,6 +149,54 @@ npm test
 Tests run inside the Workers runtime through
 [`@cloudflare/vitest-plugin`](https://www.npmjs.com/package/@cloudflare/vitest-plugin),
 so storage behaves like D1 in production.
+
+## Local preview
+
+Run the Worker on your machine and fill it with synthetic batches. Both
+commands assume `npm ci` has run.
+
+```bash
+cp .dev.vars.example .dev.vars
+npm run preview:local
+```
+
+`preview:local` applies the migrations to the local D1 database and starts
+`wrangler dev --test-scheduled`. The first run asks to apply the migrations;
+the default answer is yes.
+
+The production go-live month (2026-12) can be later than today, and ingest
+rejects every `cohortMonth` before it. `.dev.vars` sets `GO_LIVE_MONTH` to an
+earlier month for local runs only. It is gitignored and never deployed, so
+production reads the value in `wrangler.jsonc`, and changing that takes a
+reviewed commit. `wrangler dev` reads `.dev.vars` when it starts: restart it
+after editing the file. A malformed value fails ingest and the endpoints that
+report the launch cohort with `500`.
+
+In a second terminal:
+
+```bash
+npm run seed:local
+```
+
+The script posts today's batches to `http://localhost:8787`: 22 Windows
+installations, 3 macOS installations, a retry of a batch id already sent, and
+one request for each rejection reason. It prints each request's expected and
+actual status side by side, then today's quality counters, Daily Active
+Installations, and State Flags from the public endpoints, and exits 1 on any
+mismatch. Requests are spaced to stay under the local rate limit. If
+`wrangler dev` printed another port, pass it as
+`SEED_BASE_URL=http://127.0.0.1:8788 npm run seed:local`.
+
+The macOS group stays below k, so the State Flags row for macOS is withheld,
+and the OS-family and architecture breakdowns are empty: the total minus the
+Windows value would reveal it. Each run adds new installations to the same day.
+
+Everything stays on your machine: `wrangler dev` runs without `--remote`,
+the D1 database lives in `.wrangler/state`, and the script sends requests only
+to the local server. Delete `.wrangler/state` to start again from an empty
+database.
+
+## Workflows
 
 Workflows reference actions by tag, and
 [`.github/workflows/actions.lock`](.github/workflows/actions.lock) records the

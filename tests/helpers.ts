@@ -16,6 +16,8 @@ export interface PostOptions {
   today?: string
   rateLimiter?: RateLimit
   headers?: Record<string, string>
+  /** Worker vars to use instead of the ones wrangler.jsonc declares. */
+  vars?: Partial<Pick<CloudflareBindings, 'GO_LIVE_MONTH'>>
 }
 
 /** POSTs `body` to /v1/batches on an app whose clock reads noon UTC of `today`. */
@@ -25,7 +27,7 @@ export async function postRaw(body: BodyInit, options: PostOptions = {}): Promis
   return await app.request(
     '/v1/batches',
     { method: 'POST', body, headers: { 'Content-Type': 'application/json', ...options.headers } },
-    { ...env, RATE_LIMITER: options.rateLimiter ?? allowAll },
+    { ...env, ...options.vars, RATE_LIMITER: options.rateLimiter ?? allowAll },
   )
 }
 
