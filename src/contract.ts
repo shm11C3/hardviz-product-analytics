@@ -138,3 +138,9 @@ export const DAY_WINDOW_DAYS = 2
  * from a real grant, because no release sends analytics earlier.
  */
 export const SERVICE_GO_LIVE_MONTH = '2026-12'
+/**
+ * UTC months in which a new contract version shipped. Installations pause
+ * until they renew consent, so those months are labeled in the retention
+ * table. Contract v1 is the only version so far.
+ */
+export const CONTRACT_VERSION_CHANGE_MONTHS: readonly string[] = []

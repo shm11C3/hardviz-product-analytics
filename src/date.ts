@@ -40,6 +40,24 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((end - start) / DAY_MS)
 }
 
+/** `month` (`YYYY-MM`) moved by `months` whole months. */
+export function addMonths(month: string, months: number): string {
+  const [year, index] = month.split('-').map(Number) as [number, number]
+  return utcMonth(new Date(Date.UTC(year, index - 1 + months, 1)))
+}
+
+/** The last UTC day of `month`. */
+export function lastDayOfMonth(month: string): string {
+  return addDays(`${addMonths(month, 1)}-01`, -1)
+}
+
+/** Every value from `from` to `to` inclusive, stepping with `next`. */
+export function enumerate(from: string, to: string, next: (value: string) => string): string[] {
+  const values: string[] = []
+  for (let value = from; value <= to; value = next(value)) values.push(value)
+  return values
+}
+
 /** `day` moved by `days` whole days. */
 export function addDays(day: string, days: number): string {
   const start = dayStart(day)
