@@ -10,6 +10,10 @@ import type { AppEnv, AppOptions } from '../types'
 /** Aggregates change at most a few times an hour; let the edge and browsers reuse them. */
 const PUBLIC_CACHE_CONTROL = 'public, max-age=300'
 
+/**
+ * GET routes under /v1/public. Each reads aggregate tables only and answers
+ * 400 `invalid_query` for a bad range or period kind.
+ */
 export function publicRoute(options: AppOptions): Hono<AppEnv> {
   const route = new Hono<AppEnv>()
 

@@ -38,6 +38,7 @@ export interface StateFlagsResponse extends MetricDefinition {
   dataQuality: DataQuality
 }
 
+/** Every State Flag, with its group, that the client samples on `osFamily`. */
 function flagsSampledOn(osFamily: OsFamily): { name: string; group: string }[] {
   return Object.entries(FLAG_GROUPS as Record<string, FlagGroup>)
     .filter(([, group]) => group.osFamilies === undefined || group.osFamilies.includes(osFamily))

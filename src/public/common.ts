@@ -39,6 +39,10 @@ export interface Range {
   to: string
 }
 
+/**
+ * Reads `from` and `to` from the query, falling back to `defaults`. Throws
+ * InvalidQuery for a malformed or reversed range or one longer than `maxLength`.
+ */
 function rangeOf(
   query: Record<string, string | undefined>,
   isValid: (value: string) => boolean,
@@ -65,6 +69,7 @@ export function dayRange(query: Record<string, string | undefined>, today: strin
   )
 }
 
+/** Whole months from `from` to `to`, both `YYYY-MM`. */
 function monthsBetween(from: string, to: string): number {
   const [fromYear, fromMonth] = from.split('-').map(Number) as [number, number]
   const [toYear, toMonth] = to.split('-').map(Number) as [number, number]

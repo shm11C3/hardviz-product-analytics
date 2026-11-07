@@ -52,6 +52,10 @@ export interface FeatureUsageResponse extends MetricDefinition {
   dataQuality: DataQuality
 }
 
+/**
+ * Product Event totals for every day in `range`. Each total is published;
+ * the OS-family split only when it cannot reveal a group below k.
+ */
 export async function featureUsage(
   db: D1Database,
   range: Range,

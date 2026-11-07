@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
 import { batch, COMPLETE_FLAGS, postBatch, randomToken, rows, TODAY } from './helpers'
 
+/** GETs a public endpoint on an app whose clock reads noon UTC of `today`. */
 async function get<T = Record<string, unknown>>(path: string, today = TODAY) {
   const now = new Date(`${today}T12:00:00Z`)
   const response = await createApp({ now: () => now }).request(`/v1/public${path}`, {}, env)

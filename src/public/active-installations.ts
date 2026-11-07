@@ -63,6 +63,11 @@ export interface ActiveInstallationsResponse extends MetricDefinition {
   dataQuality: DataQuality
 }
 
+/**
+ * Installations per value of one dimension, keeping values of at least k.
+ * Returns an empty list when the withheld values together cover 1 to k - 1
+ * installations.
+ */
 function breakdown(rows: InstallationRow[], column: keyof InstallationRow): BreakdownValue[] {
   const sums = new Map<string, number>()
   for (const row of rows) {
@@ -79,6 +84,10 @@ function breakdown(rows: InstallationRow[], column: keyof InstallationRow): Brea
     .sort((a, b) => a.value.localeCompare(b.value))
 }
 
+/**
+ * Daily or Monthly Active Installations for every period in `range`: the
+ * total, always published, and one-dimension breakdowns suppressed at k.
+ */
 export async function activeInstallations(
   db: D1Database,
   periodKind: 'day' | 'month',
