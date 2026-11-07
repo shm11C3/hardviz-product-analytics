@@ -100,6 +100,24 @@ The public read endpoints return aggregate rows only. Any dimension breakdown
 below `k = 20` installations is suppressed, period totals are published at any
 size, and quality counters and suspect marks are published beside the metrics.
 
+| Endpoint                              | Query                                              | Returns                                                                                                                                                                            |
+| ------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/public/active-installations` | `period=day\|month`, `from`, `to` (days or months) | Per period: the total, always published, plus one-dimension breakdowns by OS family, architecture, app version, and Consent Cohort. A breakdown value below k is omitted.          |
+| `GET /v1/public/retention`            | `from`, `to` (months)                              | Consent Cohort Retention for each cohort in the range at every later month up to `to`. A cohort whose own-month size is below k is listed as `suppressed`. Ratios are not clamped. |
+| `GET /v1/public/feature-usage`        | `from`, `to` (days)                                | Product Event totals per day and name, always published. A per-OS-family split is shown only for OS families with at least k Daily Active Installations that day.                  |
+| `GET /v1/public/state-flags`          | `from`, `to` (days)                                | Per day and OS family: the Flag Census, each flag's total and rate over that census, and census coverage. Rows whose census is below k are `withheld`.                             |
+
+- Ranges are inclusive. Defaults are the last 30 days or the last 12 months. A
+  request may read at most 366 days or 36 months.
+- Every response names its metric, gives its definition and its "is not" line,
+  carries `k`, and includes `dataQuality`: the quality counters for the days it
+  covers and any suspect marks.
+- A period is `final` once the ingest window has closed on it.
+- The launch cohort (`2026-12`) and months with a contract version change are
+  labeled.
+- A rate over several days is the sum of flag totals over the sum of census
+  entries: a share of installation-days. The endpoint publishes daily rows only.
+
 ## Marking a period suspect
 
 After an anomaly review, the maintainer records a mark with its reason. The
