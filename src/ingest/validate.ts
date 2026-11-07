@@ -74,14 +74,17 @@ const COUNTER_KEYS = { required: ['day', 'name', 'count'], optional: [] }
 
 class Invalid extends Error {}
 
+/** Aborts parsing; validateBatch reports it as `invalid`. */
 function fail(): never {
   throw new Invalid()
 }
 
+/** Aborts parsing unless `condition` holds. */
 function check(condition: boolean): asserts condition {
   if (!condition) fail()
 }
 
+/** Whether `value` is a plain JSON object (not null, not an array). */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -99,26 +102,31 @@ function exactObject(
   return value
 }
 
+/** `value` when it is one of `allowed`; aborts otherwise. */
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T {
   check(typeof value === 'string' && (allowed as readonly string[]).includes(value))
   return value as T
 }
 
+/** `value` when it is a string matching `pattern`; aborts otherwise. */
 function matching(value: unknown, pattern: RegExp): string {
   check(typeof value === 'string' && pattern.test(value))
   return value
 }
 
+/** `value` when it is a real UTC calendar date `YYYY-MM-DD`; aborts otherwise. */
 function day(value: unknown): string {
   check(typeof value === 'string' && isUtcDay(value))
   return value
 }
 
+/** `value` when it is a UTC month `YYYY-MM`; aborts otherwise. */
 function month(value: unknown): string {
   check(typeof value === 'string' && isUtcMonth(value))
   return value
 }
 
+/** The `installation` object, with its month matching its day. */
 function parseInstallation(value: unknown): Batch['installation'] {
   const raw = exactObject(value, INSTALLATION_KEYS)
   const installation: Batch['installation'] = {
@@ -134,6 +142,10 @@ function parseInstallation(value: unknown): Batch['installation'] {
   return installation
 }
 
+/**
+ * A complete flag set: known, unique, allowed on `osFamily`, and holding
+ * exactly one variant of each exclusive group.
+ */
 function parseFlags(value: unknown, osFamily: OsFamily): StateFlag[] {
   check(Array.isArray(value) && value.length >= 1 && value.length <= MAX_FLAGS)
   const flags = value.map((flag) => oneOf(flag, STATE_FLAGS))
@@ -147,6 +159,7 @@ function parseFlags(value: unknown, osFamily: OsFamily): StateFlag[] {
   return flags
 }
 
+/** Counters within the published limits, each `(day, name)` at most once. */
 function parseCounters(value: unknown): Counter[] {
   check(Array.isArray(value) && value.length <= MAX_COUNTERS)
   const counters = value.map((item): Counter => {
@@ -163,6 +176,7 @@ function parseCounters(value: unknown): Counter[] {
   return counters
 }
 
+/** The whole batch, strictly shaped, with `cohortMonth` between go-live and `installation.month`. */
 function parseBatch(value: unknown): Batch {
   const raw = exactObject(value, TOP_LEVEL_KEYS)
   check(raw.schemaVersion === SCHEMA_VERSION)
@@ -186,6 +200,7 @@ function parseBatch(value: unknown): Batch {
   return batch
 }
 
+/** Whether `day` is at most DAY_WINDOW_DAYS from the Worker's `today`. */
 function withinDayWindow(day: string, today: string): boolean {
   return Math.abs(daysBetween(today, day)) <= DAY_WINDOW_DAYS
 }

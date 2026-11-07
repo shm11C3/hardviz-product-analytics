@@ -21,10 +21,12 @@ function dayStart(day: string): number | null {
   return utcDay(new Date(time)) === day ? time : null
 }
 
+/** Whether `value` is a real calendar date written `YYYY-MM-DD`. */
 export function isUtcDay(value: string): boolean {
   return dayStart(value) !== null
 }
 
+/** Whether `value` is a month written `YYYY-MM`, from 1970 on. */
 export function isUtcMonth(value: string): boolean {
   const match = MONTH_PATTERN.exec(value)
   if (!match) return false
