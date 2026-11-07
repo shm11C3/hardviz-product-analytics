@@ -61,6 +61,20 @@ The public read endpoints return aggregate rows only. Any dimension breakdown
 below `k = 20` installations is suppressed, period totals are published at any
 size, and quality counters and suspect marks are published beside the metrics.
 
+## Marking a period suspect
+
+After an anomaly review, the maintainer records a mark with its reason. The
+period's rows are neither deleted nor rewritten; the mark is published beside
+them.
+
+```bash
+npx wrangler d1 execute hardviz-product-analytics --remote --command \
+  "INSERT INTO suspect_periods (period_kind, period, reason, marked_on)
+   VALUES ('day', '2026-12-10', 'Spike in one app version from one OS family', '2026-12-12')"
+```
+
+`period_kind` is `day` or `month`; `period` is `YYYY-MM-DD` or `YYYY-MM`.
+
 ## Development
 
 ```bash

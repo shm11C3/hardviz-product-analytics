@@ -9,6 +9,7 @@
     "dev": "wrangler dev --test-scheduled",
     "deploy": "wrangler deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "db:create": "wrangler d1 create hardviz-product-analytics",
     "db:migrate:local": "wrangler d1 migrations apply hardviz-product-analytics --local",
     "db:migrate:remote": "wrangler d1 migrations apply hardviz-product-analytics --remote",
     "typecheck": "tsc --noEmit",

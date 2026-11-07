@@ -9,6 +9,17 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "analytics.hardviz.com", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hardviz-product-analytics",
+      // Placeholder until the database exists. Replace it with the id that
+      // `wrangler d1 create hardviz-product-analytics` prints before the first
+      // deploy; local development and tests do not read it.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
   // No request body, header, or connection metadata may be logged (see the
   // README). Invocation logs and traces record request metadata, so the whole
   // observability pipeline stays off.
