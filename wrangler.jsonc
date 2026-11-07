@@ -20,9 +20,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  // No request body, header, or connection metadata may be logged (see the
-  // README). Invocation logs and traces record request metadata, so the whole
-  // observability pipeline stays off.
   // Daily retention job (src/retention.ts) shortly after the UTC date changes.
   "triggers": {
     "crons": ["15 0 * * *"]
@@ -37,6 +34,9 @@
       "simple": { "limit": 30, "period": 60 }
     }
   ],
+  // No request body, header, or connection metadata may be logged (see the
+  // README). Invocation logs and traces record request metadata, so the whole
+  // observability pipeline stays off.
   "observability": {
     "enabled": false,
     "logs": { "enabled": false, "invocation_logs": false },
