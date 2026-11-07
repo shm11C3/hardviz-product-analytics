@@ -23,6 +23,10 @@
   // No request body, header, or connection metadata may be logged (see the
   // README). Invocation logs and traces record request metadata, so the whole
   // observability pipeline stays off.
+  // Daily retention job (src/retention.ts) shortly after the UTC date changes.
+  "triggers": {
+    "crons": ["15 0 * * *"]
+  },
   // Edge rate limit for POST /v1/batches, keyed on the connection. Its
   // counters live in Cloudflare's rate limiter, not in D1. A client sends
   // about one batch every six hours, so the limit only bounds bursts.
