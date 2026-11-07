@@ -110,8 +110,8 @@ size, and quality counters and suspect marks are published beside the metrics.
 - The total minus the published values of a breakdown would reveal the
   withheld values as one figure. A breakdown is therefore empty when its
   withheld values cover between 1 and k - 1 installations. The same applies to
-  the OS-family split of event totals when an OS family has events but fewer
-  than k Daily Active Installations.
+  the OS-family split of each event total, checked per event, when an OS family
+  has that event but fewer than k Daily Active Installations.
 - Ranges are inclusive. Defaults are the last 30 days or the last 12 months. A
   request may read at most 366 days or 36 months.
 - Every response names its metric, gives its definition and its "is not" line,
