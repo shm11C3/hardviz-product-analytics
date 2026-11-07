@@ -28,16 +28,16 @@ Not deployed. No released version of HardwareVisualizer sends analytics yet.
 Every stored value is either a short-lived Installation Token row or an
 aggregate count with no token in it.
 
-| Data | Grain | Kept |
-| --- | --- | --- |
-| Installation Tokens | One row per `(period_kind, period, token)`, nothing else | Day tokens until 3 days after their day; month tokens until 3 days after their month ends |
-| Batch ids | One random UUID per accepted batch, with the UTC day it arrived | 7 days, to drop retried duplicates |
-| Active Installation counts | Per `(period, cohort_month, os_family, cpu_arch, app_version)` | As an aggregate time series |
-| State Flag totals | Per `(day, name, os_family)` | As an aggregate time series |
-| Flag Census | Per `(day, os_family)` | As an aggregate time series |
-| Product Event counters | Per `(day, name, os_family)` | As an aggregate time series |
-| Quality counters | Per UTC day: accepted batches, repeated batch ids, and rejected requests by reason | As an aggregate time series |
-| Suspect-period marks | A period and the maintainer's reason | As long as the period's rows |
+| Data                       | Grain                                                                              | Kept                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Installation Tokens        | One row per `(period_kind, period, token)`, nothing else                           | Day tokens until 3 days after their day; month tokens until 3 days after their month ends |
+| Batch ids                  | One random UUID per accepted batch, with the UTC day it arrived                    | 7 days, to drop retried duplicates                                                        |
+| Active Installation counts | Per `(period, cohort_month, os_family, cpu_arch, app_version)`                     | As an aggregate time series                                                               |
+| State Flag totals          | Per `(day, name, os_family)`                                                       | As an aggregate time series                                                               |
+| Flag Census                | Per `(day, os_family)`                                                             | As an aggregate time series                                                               |
+| Product Event counters     | Per `(day, name, os_family)`                                                       | As an aggregate time series                                                               |
+| Quality counters           | Per UTC day: accepted batches, repeated batch ids, and rejected requests by reason | As an aggregate time series                                                               |
+| Suspect-period marks       | A period and the maintainer's reason                                               | As long as the period's rows                                                              |
 
 ## What the service never stores
 
