@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "consentVersion": 1,
+  "batchId": "0f2d1a7c-5b8e-4c3a-9d41-6e2f8a0b7c13",
+  "appVersion": "1.12.0",
+  "osFamily": "windows",
+  "cpuArch": "x86_64",
+  "cohortMonth": "2026-12",
+  "installation": {
+    "day": "2026-12-04",
+    "dayToken": "3f9a0c4e1b7d2a6f8e5c0b9d4a1f7e2c",
+    "month": "2026-12",
+    "monthToken": "b6e1d8a3f0c47295e8b1a6d3c0f9e472"
+  },
+  "flags": [
+    "feature_on.hardware_archive",
+    "feature_on.tray_widget",
+    "navigation.grouped",
+    "view.performance.panels",
+    "hardware.cpu_vendor.amd",
+    "hardware.gpu_vendor.amd",
+    "hardware.gpu_vendor.nvidia",
+    "provider_available.pawnio_cpu"
+  ],
+  "counters": [
+    { "day": "2026-12-04", "name": "screen_view.dashboard", "count": 3 },
+    { "day": "2026-12-04", "name": "screen_view.performance", "count": 12 },
+    { "day": "2026-12-04", "name": "capability.insight_opened.cooling", "count": 1 }
+  ]
+}

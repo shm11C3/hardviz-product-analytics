@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "consentVersion": 1,
+  "batchId": "6c1e9b42-0d7a-4f35-8a2e-91b3c5d7e0f4",
+  "appVersion": "1.12.0",
+  "osFamily": "macos",
+  "cpuArch": "aarch64",
+  "cohortMonth": "2026-12",
+  "installation": {
+    "day": "2026-12-04",
+    "dayToken": "9e2b7c0a4d1f6e3b8a5c2d9f0e7b4a1c",
+    "month": "2026-12"
+  },
+  "counters": []
+}

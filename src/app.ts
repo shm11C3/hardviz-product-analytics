@@ -1,8 +1,11 @@
 import { Hono } from 'hono'
+import { batchesRoute } from './routes/batches'
 import type { AppEnv, AppOptions } from './types'
 
-export function createApp(_options: AppOptions): Hono<AppEnv> {
+export function createApp(options: AppOptions): Hono<AppEnv> {
   const app = new Hono<AppEnv>()
+
+  app.route('/v1/batches', batchesRoute(options))
 
   app.notFound((context) => {
     context.header('Cache-Control', 'no-store')

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "consentVersion": 1,
+  "batchId": "d4a7f1c0-2e9b-4b63-b5d8-0c3e7a1f9b25",
+  "appVersion": "1.12.0",
+  "osFamily": "linux",
+  "cpuArch": "x86_64",
+  "cohortMonth": "2026-12",
+  "installation": {
+    "day": "2026-12-05",
+    "dayToken": "51c8e3a0f7b2d94e6a1c0b8f3d5e7a29",
+    "month": "2026-12"
+  },
+  "flags": [
+    "feature_on.storage_health",
+    "navigation.classic",
+    "view.performance.monitor",
+    "hardware.cpu_vendor.intel",
+    "hardware.gpu_vendor.intel"
+  ],
+  "counters": [
+    { "day": "2026-12-04", "name": "screen_view.usage", "count": 2 },
+    { "day": "2026-12-05", "name": "screen_view.usage", "count": 1 },
+    { "day": "2026-12-05", "name": "capability.hardware_report_exported", "count": 1 }
+  ]
+}

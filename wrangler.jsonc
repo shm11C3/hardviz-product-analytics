@@ -23,6 +23,16 @@
   // No request body, header, or connection metadata may be logged (see the
   // README). Invocation logs and traces record request metadata, so the whole
   // observability pipeline stays off.
+  // Edge rate limit for POST /v1/batches, keyed on the connection. Its
+  // counters live in Cloudflare's rate limiter, not in D1. A client sends
+  // about one batch every six hours, so the limit only bounds bursts.
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
   "observability": {
     "enabled": false,
     "logs": { "enabled": false, "invocation_logs": false },
