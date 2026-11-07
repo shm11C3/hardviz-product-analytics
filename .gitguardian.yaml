@@ -1,0 +1,15 @@
+version: 2
+
+secret:
+  # Synthetic Installation Tokens from the first version of the contract v1
+  # example payloads (commit 3e4ad42). They are random hex, not credentials,
+  # and the examples now use patterned values instead.
+  ignored_matches:
+    - name: example dayToken (first-batch-of-month)
+      match: 3f9a0c4e1b7d2a6f8e5c0b9d4a1f7e2c
+    - name: example monthToken (first-batch-of-month)
+      match: b6e1d8a3f0c47295e8b1a6d3c0f9e472
+    - name: example dayToken (flags-across-midnight)
+      match: 51c8e3a0f7b2d94e6a1c0b8f3d5e7a29
+    - name: example dayToken (heartbeat)
+      match: 9e2b7c0a4d1f6e3b8a5c2d9f0e7b4a1c
