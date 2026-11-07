@@ -149,6 +149,7 @@ async function outcomeOf(response) {
 /** The server answered, but not with 2xx. */
 class ServerError extends Error {}
 
+/** GETs `path` from the local server as JSON; throws ServerError on a non-2xx status. */
 async function getJson(path) {
   const response = await fetch(`${BASE_URL}${path}`)
   if (!response.ok) throw new ServerError(`GET ${path} answered ${response.status}`)
@@ -171,10 +172,15 @@ const QUALITY_FIELDS = [
   'rateLimited',
 ]
 
+/** `value` as a string padded to `width` columns, for the aligned tables. */
 function pad(value, width) {
   return String(value).padEnd(width)
 }
 
+/**
+ * Checks the server and its go-live month, posts every planned request, and
+ * prints the outcomes and public rows. Returns the process exit code.
+ */
 async function main() {
   let before
   try {
@@ -208,6 +214,7 @@ async function main() {
   let rateLimited = 0
   for (const [index, request] of requests.entries()) {
     if (index > 0) await sleep(REQUEST_SPACING_MS)
+    /** Posts this request's body as is. */
     const send = () =>
       fetch(`${BASE_URL}/v1/batches`, {
         method: 'POST',
