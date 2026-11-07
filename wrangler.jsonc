@@ -20,6 +20,13 @@
       "migrations_dir": "migrations"
     }
   ],
+  // The UTC month the service goes live (src/config.ts). Ingest rejects a
+  // cohortMonth before it, and the public endpoints label it the launch
+  // cohort. Production reads this value, so changing it takes a reviewed
+  // commit; only local development overrides it, in the gitignored .dev.vars.
+  "vars": {
+    "GO_LIVE_MONTH": "2026-12"
+  },
   // Daily retention job (src/retention.ts) shortly after the UTC date changes.
   "triggers": {
     "crons": ["15 0 * * *"]

@@ -1,4 +1,3 @@
-import { SERVICE_GO_LIVE_MONTH } from '../contract'
 import { addDays, addMonths, enumerate } from '../date'
 import {
   type DataQuality,
@@ -87,12 +86,14 @@ function breakdown(rows: InstallationRow[], column: keyof InstallationRow): Brea
 /**
  * Daily or Monthly Active Installations for every period in `range`: the
  * total, always published, and one-dimension breakdowns suppressed at k.
+ * `launchCohort` is the go-live month (see src/config.ts).
  */
 export async function activeInstallations(
   db: D1Database,
   periodKind: 'day' | 'month',
   range: Range,
   today: string,
+  launchCohort: string,
 ): Promise<ActiveInstallationsResponse> {
   const { results } = await db
     .prepare(
@@ -126,7 +127,7 @@ export async function activeInstallations(
     ...(periodKind === 'day' ? DAILY_ACTIVE_INSTALLATIONS : MONTHLY_ACTIVE_INSTALLATIONS),
     periodKind,
     k: K,
-    launchCohort: SERVICE_GO_LIVE_MONTH,
+    launchCohort,
     periods,
     dataQuality: quality,
   }

@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { goLiveMonth } from '../config'
 import { MAX_BODY_BYTES } from '../contract'
 import { utcDay } from '../date'
 import { incrementQuality, ingestBatch } from '../ingest/store'
@@ -57,7 +58,8 @@ function rateLimitKey(request: Request): string {
 /**
  * POST /v1/batches: rate limit, body cap, strict validation, then ingest.
  * Each handled response (202, 400, 413, 429) increments a quality counter for
- * the UTC day of receipt; a thrown error answers 500 and is not counted.
+ * the UTC day of receipt; a thrown error, such as a malformed GO_LIVE_MONTH,
+ * answers 500 and is not counted.
  */
 export function batchesRoute(options: AppOptions): Hono<AppEnv> {
   const route = new Hono<AppEnv>()
@@ -67,6 +69,8 @@ export function batchesRoute(options: AppOptions): Hono<AppEnv> {
     context.header('Cache-Control', 'no-store')
     const db = context.env.DB
     const today = utcDay(options.now())
+    // Read first: a malformed var fails the request before anything is counted.
+    const launchMonth = goLiveMonth(context.env)
 
     const { success } = await context.env.RATE_LIMITER.limit({
       key: rateLimitKey(context.req.raw),
@@ -82,7 +86,7 @@ export function batchesRoute(options: AppOptions): Hono<AppEnv> {
       return context.json({ error: 'too_large' }, 413)
     }
 
-    const result = validateBatch(parseJson(body), today)
+    const result = validateBatch(parseJson(body), today, launchMonth)
     if (!result.ok) {
       await incrementQuality(db, today, result.reason)
       return context.json({ error: result.reason }, 400)

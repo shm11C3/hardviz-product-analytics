@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import firstBatchOfMonth from '../examples/v1/first-batch-of-month.json'
 import flagsAcrossMidnight from '../examples/v1/flags-across-midnight.json'
@@ -16,7 +17,6 @@ import {
   MONTH_PATTERN,
   OS_FAMILIES,
   PRODUCT_EVENTS,
-  SERVICE_GO_LIVE_MONTH,
   STATE_FLAGS,
   TOKEN_PATTERN,
 } from '../src/contract'
@@ -32,7 +32,7 @@ const examples = {
 describe('contract v1 examples', () => {
   for (const [name, { body, today }] of Object.entries(examples)) {
     it(`accepts ${name}`, async () => {
-      expect(validateBatch(body, today)).toMatchObject({ ok: true })
+      expect(validateBatch(body, today, env.GO_LIVE_MONTH)).toMatchObject({ ok: true })
       expect((await postBatch(body, { today })).status).toBe(202)
     })
   }
@@ -71,7 +71,7 @@ describe('published JSON Schema', () => {
     expect($defs.day.pattern).toBe(DAY_PATTERN)
     expect($defs.month.pattern).toBe(MONTH_PATTERN)
     expect(schema.description).toContain(`${MAX_BODY_BYTES} bytes`)
-    expect(schema.description).toContain(`before ${SERVICE_GO_LIVE_MONTH}`)
+    expect(schema.description).toContain(`before ${env.GO_LIVE_MONTH}`)
   })
 
   it('requires exactly one variant of the same exclusive groups', () => {
