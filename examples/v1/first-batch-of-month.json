@@ -8,9 +8,9 @@
   "cohortMonth": "2026-12",
   "installation": {
     "day": "2026-12-04",
-    "dayToken": "3f9a0c4e1b7d2a6f8e5c0b9d4a1f7e2c",
+    "dayToken": "0123456789abcdef0123456789abcdef",
     "month": "2026-12",
-    "monthToken": "b6e1d8a3f0c47295e8b1a6d3c0f9e472"
+    "monthToken": "fedcba9876543210fedcba9876543210"
   },
   "flags": [
     "feature_on.hardware_archive",
