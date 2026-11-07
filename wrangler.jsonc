@@ -20,6 +20,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Daily retention job (src/retention.ts) shortly after the UTC date changes.
+  "triggers": {
+    "crons": ["15 0 * * *"]
+  },
   // Edge rate limit for POST /v1/batches, keyed on the connection. Its
   // counters live in Cloudflare's rate limiter, not in D1. A client sends
   // about one batch every six hours, so the limit only bounds bursts.

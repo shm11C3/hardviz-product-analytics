@@ -79,6 +79,21 @@ service goes live; a `flags` array holds exactly one variant of each exclusive
 group; and `provider_available.*` is accepted only with `osFamily` `windows`.
 Each response is added to that day's quality counters by outcome.
 
+## Retention job
+
+A Cron Trigger runs `src/retention.ts` daily at 00:15 UTC. Using the scheduled
+UTC date, it deletes:
+
+- day-token rows on the third day after their day;
+- month-token rows on the third day after their month's last day;
+- batch ids on the seventh day after the day they arrived.
+
+Active Installation counts are incremented at ingest, when a period's token is
+first seen. The job's deletions therefore change no count. A count is final once
+its period's tokens are gone, because the 2-day ingest window already rejects
+every batch that could add to it. Aggregate tables are never deleted by the
+job.
+
 ## Publication
 
 The public read endpoints return aggregate rows only. Any dimension breakdown
