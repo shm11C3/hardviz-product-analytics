@@ -324,6 +324,26 @@ describe('GET /v1/public/feature-usage', () => {
     ])
   })
 
+  // The check is per event: Linux and macOS together reach k, but each event
+  // is withheld for only one of them.
+  it('checks the withheld OS families of each event on its own', async () => {
+    const event = (name: string) => [{ day: TODAY, name, count: 3 }]
+    await installations(20, {
+      osFamily: 'windows',
+      counters: [...event('screen_view.usage'), ...event('screen_view.settings')],
+    })
+    await installations(10, { osFamily: 'linux', counters: event('screen_view.usage') })
+    await installations(10, { osFamily: 'macos', counters: event('screen_view.settings') })
+
+    const { body } = await get<{ days: { events: { name: string; byOsFamily: unknown[] }[] }[] }>(
+      `/feature-usage?from=${TODAY}&to=${TODAY}`,
+    )
+    expect(body.days[0]?.events.map(({ name, byOsFamily }) => [name, byOsFamily])).toEqual([
+      ['screen_view.settings', []],
+      ['screen_view.usage', []],
+    ])
+  })
+
   it('withholds the OS split when a family has events but no installations that day', async () => {
     await installations(20, { osFamily: 'windows' })
     // A batch for today carrying yesterday's counter: no Linux installation yesterday.

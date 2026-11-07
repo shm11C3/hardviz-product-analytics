@@ -33,8 +33,8 @@ export interface EventTotal {
   total: number
   /**
    * Only OS families with at least k Daily Active Installations that day, and
-   * empty when the other OS families with events that day together have 1 to
-   * k - 1, since total minus the published values would reveal them.
+   * empty when the other OS families with this event that day together have 1
+   * to k - 1, since total minus the published values would reveal them.
    */
   byOsFamily: { osFamily: string; total: number }[]
 }
@@ -75,18 +75,21 @@ export async function featureUsage(
     const rows = results.filter((row) => row.day === day)
     const names = [...new Set(rows.map((row) => row.name))]
     const installationsOn = (osFamily: string) => installations.get(`${day} ${osFamily}`) ?? 0
-    // The OS families below k are disclosed together as total minus the
-    // published split, so the split is shown only when that group is safe.
-    const withheldFamilies = [...new Set(rows.map((row) => row.os_family))].filter(
-      (osFamily) => installationsOn(osFamily) < K,
-    )
-    const withheldInstallations = withheldFamilies.reduce(
-      (sum, osFamily) => sum + installationsOn(osFamily),
-      0,
-    )
-    const splitIsSafe =
-      withheldFamilies.length === 0 ||
-      (withheldInstallations > 0 && withheldPartIsSafe(withheldInstallations))
+    // Each event's total minus its published split discloses that event's
+    // withheld OS families as one figure, so the check is per event: the
+    // families below k that have the event must together have zero or at
+    // least k installations, and none may have events without installations.
+    const splitIsSafe = (familiesWithEvent: string[]) => {
+      const withheld = familiesWithEvent.filter((osFamily) => installationsOn(osFamily) < K)
+      const withheldInstallations = withheld.reduce(
+        (sum, osFamily) => sum + installationsOn(osFamily),
+        0,
+      )
+      return (
+        withheld.length === 0 ||
+        (withheldInstallations > 0 && withheldPartIsSafe(withheldInstallations))
+      )
+    }
     return {
       day,
       final: dayIsFinal(day, today),
@@ -95,7 +98,7 @@ export async function featureUsage(
         return {
           name,
           total: byName.reduce((sum, row) => sum + row.total, 0),
-          byOsFamily: splitIsSafe
+          byOsFamily: splitIsSafe(byName.map((row) => row.os_family))
             ? byName
                 .filter((row) => installationsOn(row.os_family) >= K)
                 .map((row) => ({ osFamily: row.os_family, total: row.total }))
