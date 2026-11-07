@@ -6,6 +6,11 @@ interface ColumnRow {
   column_name: string
 }
 
+/**
+ * The column names of every application table, in declaration order, keyed by
+ * table name. SQLite, Cloudflare (`_cf_*`), and migration bookkeeping tables
+ * are left out, so the result is exactly what the migrations created.
+ */
 async function columnsByTable(): Promise<Record<string, string[]>> {
   const { results } = await env.DB.prepare(
     `SELECT m.name AS table_name, c.name AS column_name
