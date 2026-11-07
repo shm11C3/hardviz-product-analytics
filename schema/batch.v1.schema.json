@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/shm11C3/hardviz-product-analytics/blob/main/schema/batch.v1.schema.json",
+  "title": "HardwareVisualizer Product Analytics batch, contract v1",
+  "description": "The body of POST /v1/batches. The Worker also enforces rules this schema cannot express: installation.day and every counter day must be real UTC dates within 2 days of the Worker's UTC date; cohortMonth must not be before 2026-12, when the service went live, and not after installation.month; installation.month must be the month of installation.day; counters may not repeat a (day, name) pair; and the body must not exceed 8192 bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "consentVersion",
+    "batchId",
+    "appVersion",
+    "osFamily",
+    "cpuArch",
+    "cohortMonth",
+    "installation"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "consentVersion": { "const": 1 },
+    "batchId": {
+      "description": "Random UUID v4, lowercase. Repeated ids within 7 days are acknowledged and not counted again.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "appVersion": {
+      "description": "CARGO_PKG_VERSION of the release.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+    },
+    "osFamily": { "enum": ["windows", "macos", "linux"] },
+    "cpuArch": { "enum": ["x86_64", "aarch64"] },
+    "cohortMonth": {
+      "description": "The UTC month in which Analytics Consent was granted.",
+      "$ref": "#/$defs/month"
+    },
+    "installation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["day", "dayToken", "month"],
+      "properties": {
+        "day": { "$ref": "#/$defs/day" },
+        "dayToken": { "$ref": "#/$defs/token" },
+        "month": { "$ref": "#/$defs/month" },
+        "monthToken": {
+          "description": "Present only in the first batch sealed for the month.",
+          "$ref": "#/$defs/token"
+        }
+      }
+    },
+    "flags": {
+      "description": "The day's complete State Flag set, true flags only. Present only in the batch that carries it.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "feature_on.hardware_archive",
+          "feature_on.storage_health",
+          "feature_on.tray_widget",
+          "feature_on.close_to_tray",
+          "feature_on.elevated_startup_mode",
+          "feature_on.ambient_sensor",
+          "feature_on.burn_in_shift",
+          "feature_on.background_image",
+          "navigation.grouped",
+          "navigation.classic",
+          "view.performance.panels",
+          "view.performance.compact",
+          "view.performance.monitor",
+          "hardware.cpu_vendor.intel",
+          "hardware.cpu_vendor.amd",
+          "hardware.cpu_vendor.apple",
+          "hardware.cpu_vendor.other",
+          "hardware.gpu_vendor.nvidia",
+          "hardware.gpu_vendor.amd",
+          "hardware.gpu_vendor.intel",
+          "hardware.gpu_vendor.apple",
+          "hardware.gpu_vendor.other",
+          "provider_available.pawnio_cpu",
+          "provider_available.superio"
+        ]
+      },
+      "allOf": [
+        {
+          "description": "Exclusive group navigation: exactly one variant.",
+          "contains": { "enum": ["navigation.grouped", "navigation.classic"] },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "description": "Exclusive group view.performance: exactly one variant.",
+          "contains": {
+            "enum": [
+              "view.performance.panels",
+              "view.performance.compact",
+              "view.performance.monitor"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "description": "Exclusive group hardware.cpu_vendor: exactly one variant.",
+          "contains": {
+            "enum": [
+              "hardware.cpu_vendor.intel",
+              "hardware.cpu_vendor.amd",
+              "hardware.cpu_vendor.apple",
+              "hardware.cpu_vendor.other"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ]
+    },
+    "counters": {
+      "description": "Product Event counts per UTC day accumulated since the previous batch.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["day", "name", "count"],
+        "properties": {
+          "day": { "$ref": "#/$defs/day" },
+          "name": {
+            "enum": [
+              "screen_view.dashboard",
+              "screen_view.performance",
+              "screen_view.system_specifications",
+              "screen_view.usage",
+              "screen_view.cpu_detail",
+              "screen_view.insights",
+              "screen_view.settings",
+              "capability.hardware_report_exported",
+              "capability.tray_widget_opened",
+              "capability.external_component_setup_started",
+              "capability.insight_opened.hardware",
+              "capability.insight_opened.cooling",
+              "capability.insight_opened.gpu",
+              "capability.insight_opened.process",
+              "capability.insight_opened.snapshot"
+            ]
+          },
+          "count": { "type": "integer", "minimum": 1, "maximum": 10000 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "provider_available.* is valid only with osFamily windows.",
+      "if": {
+        "required": ["osFamily"],
+        "properties": { "osFamily": { "not": { "const": "windows" } } }
+      },
+      "then": {
+        "properties": {
+          "flags": {
+            "items": {
+              "not": { "enum": ["provider_available.pawnio_cpu", "provider_available.superio"] }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "day": {
+      "description": "A real UTC calendar date.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "month": {
+      "description": "A UTC month.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    },
+    "token": {
+      "description": "The first 32 lowercase hex digits of an HMAC-SHA256 Installation Token.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    }
+  }
+}

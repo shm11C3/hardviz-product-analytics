@@ -2,6 +2,7 @@
 // dashboard, so the file stays readable.
 interface CloudflareBindings {
   DB: D1Database
+  RATE_LIMITER: RateLimit
 }
 
 declare namespace Cloudflare {

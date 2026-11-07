@@ -55,6 +55,30 @@ aggregate count with no token in it.
 
 Rate limiting happens per connection at the edge and keeps nothing in D1.
 
+## Ingest: `POST /v1/batches`
+
+The body is one contract v1 batch. Its JSON Schema is
+[`schema/batch.v1.schema.json`](schema/batch.v1.schema.json), and
+[`examples/v1/`](examples/v1) holds example payloads that HardwareVisualizer's
+client tests serialize too. Keeping the schema, the examples, and the client in
+step is a manual review step on both sides; see the pull request checklist.
+
+| Status | Body                             | When                                                                                    |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------- |
+| `202`  | `{"status":"accepted"}`          | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
+| `400`  | `{"error":"invalid"}`            | Not a strict contract v1 batch                                                          |
+| `400`  | `{"error":"outside_day_window"}` | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
+| `413`  | `{"error":"too_large"}`          | Body over 8 KiB                                                                         |
+| `429`  | `{"error":"rate_limited"}`       | Edge rate limit reached for the connection                                              |
+
+Validation follows the design's service contract: unknown fields are rejected
+at every level; every enum is checked against the published v1 lists; at most
+64 counters and 64 flags; each `count` is an integer from 1 to 10000;
+`cohortMonth` is neither after `installation.month` nor before 2026-12, when the
+service goes live; a `flags` array holds exactly one variant of each exclusive
+group; and `provider_available.*` is accepted only with `osFamily` `windows`.
+Each response is added to that day's quality counters by outcome.
+
 ## Publication
 
 The public read endpoints return aggregate rows only. Any dimension breakdown
