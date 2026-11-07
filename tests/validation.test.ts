@@ -11,18 +11,21 @@ import {
   TODAY,
 } from './helpers'
 
+/** Asserts a 400 with `reason` for `body` received on `today`. */
 async function expectRejected(body: unknown, reason = 'invalid', today = TODAY) {
   const response = await postBatch(body, { today })
   expect(response.status).toBe(400)
   expect(await response.json()).toEqual({ error: reason })
 }
 
+/** Asserts a 202 for `body` received on `today`. */
 async function expectAccepted(body: unknown, today = TODAY) {
   const response = await postBatch(body, { today })
   expect(response.status).toBe(202)
   expect(await response.json()).toEqual({ status: 'accepted' })
 }
 
+/** One Product Event counter. */
 function counter(name: string, count: number, day = TODAY) {
   return { day, name, count }
 }

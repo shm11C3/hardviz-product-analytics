@@ -37,6 +37,7 @@ async function readCappedBody(request: Request, limit: number): Promise<Uint8Arr
   return body
 }
 
+/** The body as JSON, or undefined when it is not valid UTF-8 JSON. */
 function parseJson(body: Uint8Array): unknown {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body))
@@ -45,12 +46,19 @@ function parseJson(body: Uint8Array): unknown {
   }
 }
 
-// The connection's address keys the edge rate limit and is used for nothing
-// else: it is neither stored nor logged.
+/**
+ * The connection's address, which keys the edge rate limit and is used for
+ * nothing else: it is neither stored nor logged.
+ */
 function rateLimitKey(request: Request): string {
   return request.headers.get('CF-Connecting-IP') ?? 'unknown'
 }
 
+/**
+ * POST /v1/batches: rate limit, body cap, strict validation, then ingest.
+ * Each handled response (202, 400, 413, 429) increments a quality counter for
+ * the UTC day of receipt; a thrown error answers 500 and is not counted.
+ */
 export function batchesRoute(options: AppOptions): Hono<AppEnv> {
   const route = new Hono<AppEnv>()
 

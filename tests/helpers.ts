@@ -6,6 +6,7 @@ export const TODAY = '2026-12-04'
 
 export const allowAll: RateLimit = { limit: async () => ({ success: true }) }
 
+/** A fresh 32-hex-digit Installation Token. */
 export function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -28,6 +29,7 @@ export async function postRaw(body: BodyInit, options: PostOptions = {}): Promis
   )
 }
 
+/** POSTs `batch` as JSON; see {@link postRaw}. */
 export function postBatch(batch: unknown, options: PostOptions = {}): Promise<Response> {
   return postRaw(JSON.stringify(batch), options)
 }
@@ -65,6 +67,7 @@ export const COMPLETE_FLAGS = [
   'hardware.cpu_vendor.intel',
 ]
 
+/** Every row a query returns. */
 export async function rows<T = Record<string, unknown>>(sql: string, ...params: unknown[]) {
   const { results } = await env.DB.prepare(sql)
     .bind(...params)
@@ -72,6 +75,7 @@ export async function rows<T = Record<string, unknown>>(sql: string, ...params: 
   return results
 }
 
+/** Quality counters for `day`, keyed by counter name. */
 export async function quality(day = TODAY): Promise<Record<string, number>> {
   const results = await rows<{ counter: string; value: number }>(
     'SELECT counter, value FROM quality_counters WHERE day = ?',

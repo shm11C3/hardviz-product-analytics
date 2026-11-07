@@ -2,11 +2,13 @@ import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { batch, COMPLETE_FLAGS, postBatch, quality, randomToken, rows, TODAY } from './helpers'
 
+/** Posts `body` on `today` and asserts it was accepted. */
 async function accept(body: unknown, today = TODAY) {
   const response = await postBatch(body, { today })
   expect(response.status).toBe(202)
 }
 
+/** Stored Active Installation rows of one period. */
 async function activeInstallations(periodKind: 'day' | 'month', period: string) {
   return rows<{
     cohort_month: string
