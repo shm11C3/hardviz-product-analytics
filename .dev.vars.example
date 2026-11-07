@@ -1,0 +1,7 @@
+# Local overrides for `npm run preview:local`. Copy this file to .dev.vars,
+# which is gitignored; wrangler dev reads it, deployments never do.
+
+# The production go-live month in wrangler.jsonc may lie in the future, and
+# ingest rejects every cohortMonth before it. Any earlier YYYY-MM month lets
+# today's batches through locally. A malformed value fails ingest with 500.
+GO_LIVE_MONTH=2026-01
