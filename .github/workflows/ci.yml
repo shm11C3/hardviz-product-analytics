@@ -33,3 +33,20 @@ jobs:
       - run: npm run check
 
       - run: npm test
+
+  # Workflows reference actions by tag; the commits that actually run are
+  # recorded in .github/workflows/actions.lock. Fail when a `uses:` change was
+  # not relocked or a locked commit no longer verifies upstream.
+  verify-actions-lock:
+    name: Verify actions.lock
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: gh extension install github/gh-actions-lock --pin v0.4.1
+
+      - run: gh actions-lock --verify

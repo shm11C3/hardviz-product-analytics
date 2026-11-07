@@ -74,6 +74,12 @@ Tests run inside the Workers runtime through
 [`@cloudflare/vitest-plugin`](https://www.npmjs.com/package/@cloudflare/vitest-plugin),
 so storage behaves like D1 in production.
 
+Workflows reference actions by tag, and
+[`.github/workflows/actions.lock`](.github/workflows/actions.lock) records the
+commit each tag resolves to. After adding a workflow or changing a `uses:`
+line, run [`gh actions-lock`](https://github.com/github/gh-actions-lock) and
+commit the updated lockfile. CI fails when the two disagree.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE)
