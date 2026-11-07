@@ -1,0 +1,79 @@
+# HardwareVisualizer Product Analytics
+
+The public service that receives opt-in Product Analytics from
+[HardwareVisualizer](https://github.com/shm11C3/HardwareVisualizer) and publishes
+aggregate results. It runs on Cloudflare Workers with a D1 database at
+`https://analytics.hardviz.com`.
+
+Nothing reaches this service unless a user explicitly turns Product Analytics on
+in the app. What the app may send, and why, is the public contract:
+
+- Data contract and privacy notice:
+  [`docs/user/product-analytics.md`](https://github.com/shm11C3/HardwareVisualizer/blob/develop/docs/user/product-analytics.md)
+- Decision record:
+  [ADR 0028](https://github.com/shm11C3/HardwareVisualizer/blob/develop/docs/adr/0028-opt-in-product-analytics.md)
+- Design:
+  [`docs/design/product-analytics.md`](https://github.com/shm11C3/HardwareVisualizer/blob/develop/docs/design/product-analytics.md)
+
+This repository implements the service side of contract version 1 and owns the
+service details the design leaves to it. If this README and the contract
+disagree, the contract wins and this README is the bug.
+
+## Status
+
+Not deployed. No released version of HardwareVisualizer sends analytics yet.
+
+## What the service stores
+
+Every stored value is either a short-lived Installation Token row or an
+aggregate count with no token in it.
+
+| Data | Grain | Kept |
+| --- | --- | --- |
+| Installation Tokens | One row per `(period_kind, period, token)`, nothing else | Day tokens until 3 days after their day; month tokens until 3 days after their month ends |
+| Batch ids | One random UUID per accepted batch, with the UTC day it arrived | 7 days, to drop retried duplicates |
+| Active Installation counts | Per `(period, cohort_month, os_family, cpu_arch, app_version)` | As an aggregate time series |
+| State Flag totals | Per `(day, name, os_family)` | As an aggregate time series |
+| Flag Census | Per `(day, os_family)` | As an aggregate time series |
+| Product Event counters | Per `(day, name, os_family)` | As an aggregate time series |
+| Quality counters | Per UTC day: accepted batches, repeated batch ids, and rejected requests by reason | As an aggregate time series |
+| Suspect-period marks | A period and the maintainer's reason | As long as the period's rows |
+
+## What the service never stores
+
+- IP addresses, User-Agent strings, other request headers, or request bodies.
+  None of them is logged either, and the Worker's request logging is off.
+- Any row that holds one installation's State Flags together. Flags are added
+  to their own per-flag daily total at ingest, so "installations with the
+  archive off and the tray widget on" cannot be answered.
+- Any row that pairs a day token with a month token, or a token with an app
+  version, OS, architecture, or Consent Cohort.
+- A persistent installation, device, or user identifier. Tokens rotate every
+  UTC day and month and are deleted a few days after their period.
+- Individual events or timestamps. Product Events arrive and are stored as
+  counts per UTC day.
+
+Rate limiting happens per connection at the edge and keeps nothing in D1.
+
+## Publication
+
+The public read endpoints return aggregate rows only. Any dimension breakdown
+below `k = 20` installations is suppressed, period totals are published at any
+size, and quality counters and suspect marks are published beside the metrics.
+
+## Development
+
+```bash
+npm ci
+npm run typecheck
+npm run check
+npm test
+```
+
+Tests run inside the Workers runtime through
+[`@cloudflare/vitest-plugin`](https://www.npmjs.com/package/@cloudflare/vitest-plugin),
+so storage behaves like D1 in production.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)

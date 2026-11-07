@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hardviz-product-analytics",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "minify": true,
+  // The service is reached only on its custom domain. Both of these default to
+  // true when no route is declared.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "analytics.hardviz.com", "custom_domain": true }],
+  // No request body, header, or connection metadata may be logged (see the
+  // README). Invocation logs and traces record request metadata, so the whole
+  // observability pipeline stays off.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
+  }
+}
