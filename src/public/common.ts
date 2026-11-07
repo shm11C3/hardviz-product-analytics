@@ -16,6 +16,16 @@ import type { QualityCounter } from '../ingest/store'
  */
 export const K = 20
 
+/**
+ * Whether a breakdown may be published beside its always-published total.
+ * The withheld part equals the total minus the published values, so it is
+ * disclosed as one figure; that figure must cover zero or at least k
+ * installations, or the whole breakdown is withheld.
+ */
+export function withheldPartIsSafe(withheldInstallations: number): boolean {
+  return withheldInstallations === 0 || withheldInstallations >= K
+}
+
 /** Longest range one request may read, to bound D1 reads per request. */
 export const MAX_RANGE_DAYS = 366
 export const MAX_RANGE_MONTHS = 36

@@ -107,6 +107,11 @@ size, and quality counters and suspect marks are published beside the metrics.
 | `GET /v1/public/feature-usage`        | `from`, `to` (days)                                | Product Event totals per day and name, always published. A per-OS-family split is shown only for OS families with at least k Daily Active Installations that day.                  |
 | `GET /v1/public/state-flags`          | `from`, `to` (days)                                | Per day and OS family: the Flag Census, each flag's total and rate over that census, and census coverage. Rows whose census is below k are `withheld`.                             |
 
+- The total minus the published values of a breakdown would reveal the
+  withheld values as one figure. A breakdown is therefore empty when its
+  withheld values cover between 1 and k - 1 installations. The same applies to
+  the OS-family split of event totals when an OS family has events but fewer
+  than k Daily Active Installations.
 - Ranges are inclusive. Defaults are the last 30 days or the last 12 months. A
   request may read at most 366 days or 36 months.
 - Every response names its metric, gives its definition and its "is not" line,

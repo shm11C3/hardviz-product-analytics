@@ -43,7 +43,8 @@ interface Period {
 describe('GET /v1/public/active-installations', () => {
   it('publishes period totals at any size and breakdowns only from k', async () => {
     await installations(20, { osFamily: 'windows' })
-    await installations(3, { osFamily: 'linux', appVersion: '1.13.0' })
+    await installations(10, { osFamily: 'linux', appVersion: '1.13.0' })
+    await installations(10, { osFamily: 'macos', cpuArch: 'aarch64', appVersion: '1.13.0' })
 
     const { response, body } = await get<{ periods: Period[]; metric: string; isNot: string }>(
       `/active-installations?from=${TODAY}&to=${TODAY}`,
@@ -53,11 +54,31 @@ describe('GET /v1/public/active-installations', () => {
     expect(body.isNot).toContain('Daily active users')
 
     const [day] = body.periods
-    expect(day?.total).toBe(23)
+    expect(day?.total).toBe(40)
+    // Linux and macOS are withheld; together they cover k installations.
     expect(day?.breakdowns.osFamily).toEqual([{ value: 'windows', installations: 20 }])
-    expect(day?.breakdowns.appVersion).toEqual([{ value: '1.12.0', installations: 20 }])
+    expect(day?.breakdowns.appVersion).toEqual([
+      { value: '1.12.0', installations: 20 },
+      { value: '1.13.0', installations: 20 },
+    ])
+    // aarch64 alone (10) would be total minus x86_64, so the dimension is withheld.
+    expect(day?.breakdowns.cpuArch).toEqual([])
+    expect(day?.breakdowns.cohortMonth).toEqual([{ value: '2026-12', installations: 40 }])
+  })
+
+  // total minus the published values must not reveal a group below k.
+  it('withholds a whole dimension whose withheld values cover 1 to k - 1', async () => {
+    await installations(20, { osFamily: 'windows' })
+    await installations(3, { osFamily: 'linux', appVersion: '1.13.0' })
+
+    const { body } = await get<{ periods: Period[] }>(
+      `/active-installations?from=${TODAY}&to=${TODAY}`,
+    )
+    const [day] = body.periods
+    expect(day?.total).toBe(23)
+    expect(day?.breakdowns.osFamily).toEqual([])
+    expect(day?.breakdowns.appVersion).toEqual([])
     expect(day?.breakdowns.cpuArch).toEqual([{ value: 'x86_64', installations: 23 }])
-    expect(day?.breakdowns.cohortMonth).toEqual([{ value: '2026-12', installations: 23 }])
   })
 
   it('publishes a small total with every breakdown withheld', async () => {
@@ -271,7 +292,8 @@ describe('GET /v1/public/feature-usage', () => {
   it('publishes daily event totals and OS breakdowns only from k installations', async () => {
     const counters = [{ day: TODAY, name: 'screen_view.performance', count: 2 }]
     await installations(20, { osFamily: 'windows', counters })
-    await installations(1, { osFamily: 'linux', counters })
+    await installations(10, { osFamily: 'linux', counters })
+    await installations(10, { osFamily: 'macos', counters })
 
     const { body } = await get<{
       metric: string
@@ -281,10 +303,42 @@ describe('GET /v1/public/feature-usage', () => {
     expect(body.days[0]?.events).toEqual([
       {
         name: 'screen_view.performance',
-        total: 42,
+        total: 80,
         byOsFamily: [{ osFamily: 'windows', total: 40 }],
       },
     ])
+  })
+
+  // total minus the published split must not reveal a group below k.
+  it('withholds the OS split when the withheld OS families cover 1 to k - 1', async () => {
+    const counters = [{ day: TODAY, name: 'screen_view.performance', count: 2 }]
+    await installations(20, { osFamily: 'windows', counters })
+    await installations(1, { osFamily: 'linux', counters })
+
+    const { body } = await get<{ days: { events: unknown[] }[] }>(
+      `/feature-usage?from=${TODAY}&to=${TODAY}`,
+    )
+    expect(body.days[0]?.events).toEqual([
+      { name: 'screen_view.performance', total: 42, byOsFamily: [] },
+    ])
+  })
+
+  it('withholds the OS split when a family has events but no installations that day', async () => {
+    await installations(20, { osFamily: 'windows' })
+    // A batch for today carrying yesterday's counter: no Linux installation yesterday.
+    await installations(20, {
+      osFamily: 'windows',
+      counters: [{ day: '2026-12-03', name: 'screen_view.usage', count: 1 }],
+    })
+    await installations(1, {
+      osFamily: 'linux',
+      counters: [{ day: '2026-12-03', name: 'screen_view.usage', count: 5 }],
+    })
+
+    const { body } = await get<{ days: { events: { byOsFamily: unknown[] }[] }[] }>(
+      '/feature-usage?from=2026-12-03&to=2026-12-03',
+    )
+    expect(body.days[0]?.events[0]?.byOsFamily).toEqual([])
   })
 })
 

@@ -9,6 +9,7 @@ import {
   monthIsFinal,
   type Range,
   suspectReason,
+  withheldPartIsSafe,
 } from './common'
 import {
   DAILY_ACTIVE_INSTALLATIONS,
@@ -45,7 +46,11 @@ export interface ActiveInstallationPeriod {
   final: boolean
   /** Always published, whatever its size. */
   total: number
-  /** One dimension at a time; values below k are withheld. */
+  /**
+   * One dimension at a time. Values below k are withheld, and the whole
+   * dimension is empty when the withheld values together cover 1 to k - 1
+   * installations, since total minus the published values would reveal them.
+   */
   breakdowns: Record<Dimension, BreakdownValue[]>
   suspect: string | null
 }
@@ -64,6 +69,10 @@ function breakdown(rows: InstallationRow[], column: keyof InstallationRow): Brea
     const value = row[column] as string
     sums.set(value, (sums.get(value) ?? 0) + row.installations)
   }
+  const withheld = [...sums.values()]
+    .filter((installations) => installations < K)
+    .reduce((sum, installations) => sum + installations, 0)
+  if (!withheldPartIsSafe(withheld)) return []
   return [...sums]
     .filter(([, installations]) => installations >= K)
     .map(([value, installations]) => ({ value, installations }))

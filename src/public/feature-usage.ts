@@ -1,5 +1,13 @@
 import { addDays, enumerate } from '../date'
-import { type DataQuality, dataQuality, dayIsFinal, K, type Range, suspectReason } from './common'
+import {
+  type DataQuality,
+  dataQuality,
+  dayIsFinal,
+  K,
+  type Range,
+  suspectReason,
+  withheldPartIsSafe,
+} from './common'
 import { type MetricDefinition, PRODUCT_EVENT_TOTALS } from './definitions'
 
 /** Daily Active Installations per (day, OS family), the base of every OS breakdown. */
@@ -23,7 +31,11 @@ export interface EventTotal {
   name: string
   /** Always published: a total for the day. */
   total: number
-  /** Only OS families with at least k Daily Active Installations that day. */
+  /**
+   * Only OS families with at least k Daily Active Installations that day, and
+   * empty when the other OS families with events that day together have 1 to
+   * k - 1, since total minus the published values would reveal them.
+   */
   byOsFamily: { osFamily: string; total: number }[]
 }
 
@@ -58,6 +70,19 @@ export async function featureUsage(
   const days = enumerate(range.from, range.to, (day) => addDays(day, 1)).map((day) => {
     const rows = results.filter((row) => row.day === day)
     const names = [...new Set(rows.map((row) => row.name))]
+    const installationsOn = (osFamily: string) => installations.get(`${day} ${osFamily}`) ?? 0
+    // The OS families below k are disclosed together as total minus the
+    // published split, so the split is shown only when that group is safe.
+    const withheldFamilies = [...new Set(rows.map((row) => row.os_family))].filter(
+      (osFamily) => installationsOn(osFamily) < K,
+    )
+    const withheldInstallations = withheldFamilies.reduce(
+      (sum, osFamily) => sum + installationsOn(osFamily),
+      0,
+    )
+    const splitIsSafe =
+      withheldFamilies.length === 0 ||
+      (withheldInstallations > 0 && withheldPartIsSafe(withheldInstallations))
     return {
       day,
       final: dayIsFinal(day, today),
@@ -66,9 +91,11 @@ export async function featureUsage(
         return {
           name,
           total: byName.reduce((sum, row) => sum + row.total, 0),
-          byOsFamily: byName
-            .filter((row) => (installations.get(`${day} ${row.os_family}`) ?? 0) >= K)
-            .map((row) => ({ osFamily: row.os_family, total: row.total })),
+          byOsFamily: splitIsSafe
+            ? byName
+                .filter((row) => installationsOn(row.os_family) >= K)
+                .map((row) => ({ osFamily: row.os_family, total: row.total }))
+            : [],
         }
       }),
       suspect: suspectReason(quality.suspectPeriods, 'day', day),
