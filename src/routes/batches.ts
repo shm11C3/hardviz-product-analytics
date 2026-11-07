@@ -56,7 +56,8 @@ function rateLimitKey(request: Request): string {
 
 /**
  * POST /v1/batches: rate limit, body cap, strict validation, then ingest.
- * Every outcome increments a quality counter for the UTC day of receipt.
+ * Each handled response (202, 400, 413, 429) increments a quality counter for
+ * the UTC day of receipt; a thrown error answers 500 and is not counted.
  */
 export function batchesRoute(options: AppOptions): Hono<AppEnv> {
   const route = new Hono<AppEnv>()
