@@ -7,6 +7,7 @@ export type QualityCounter =
   | 'too_large'
   | 'rate_limited'
   | 'outside_day_window'
+  | 'unsupported_media_type'
 
 const INCREMENT_QUALITY = `
   INSERT INTO quality_counters (day, counter, value) VALUES (?1, ?2, 1)

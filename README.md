@@ -63,13 +63,14 @@ The body is one contract v1 batch. Its JSON Schema is
 client tests serialize too. Keeping the schema, the examples, and the client in
 step is a manual review step on both sides; see the pull request checklist.
 
-| Status | Body                             | When                                                                                    |
-| ------ | -------------------------------- | --------------------------------------------------------------------------------------- |
-| `202`  | `{"status":"accepted"}`          | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
-| `400`  | `{"error":"invalid"}`            | Not a strict contract v1 batch                                                          |
-| `400`  | `{"error":"outside_day_window"}` | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
-| `413`  | `{"error":"too_large"}`          | Body over 8 KiB                                                                         |
-| `429`  | `{"error":"rate_limited"}`       | Edge rate limit reached for the connection                                              |
+| Status | Body                                 | When                                                                                    |
+| ------ | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `202`  | `{"status":"accepted"}`              | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
+| `400`  | `{"error":"invalid"}`                | Not a strict contract v1 batch                                                          |
+| `400`  | `{"error":"outside_day_window"}`     | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
+| `413`  | `{"error":"too_large"}`              | Body over 8 KiB                                                                         |
+| `415`  | `{"error":"unsupported_media_type"}` | `Content-Type` is not `application/json`                                                |
+| `429`  | `{"error":"rate_limited"}`           | Edge rate limit reached for the connection                                              |
 
 Validation follows the design's service contract: unknown fields are rejected
 at every level; every enum is checked against the published v1 lists; at most
@@ -78,6 +79,13 @@ at every level; every enum is checked against the published v1 lists; at most
 month, 2026-12 (the `GO_LIVE_MONTH` var in [`wrangler.jsonc`](wrangler.jsonc));
 a `flags` array holds exactly one variant of each exclusive group; and `provider_available.*` is accepted only with `osFamily` `windows`.
 Each response is added to that day's quality counters by outcome.
+
+The `application/json` requirement is what keeps web pages out. A browser sends
+`text/plain`, form, and multipart bodies to another origin without a CORS
+preflight, and this route answers no preflight, so any page could otherwise make
+its visitors' browsers post batches from their own addresses, past the
+per-connection rate limit. It does not stop a client outside a browser, which
+can send any header; the endpoint stays unauthenticated by design.
 
 ## Retention job
 

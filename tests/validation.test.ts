@@ -1,6 +1,9 @@
+import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
+import { createApp } from '../src/app'
 import { MAX_BODY_BYTES, MAX_COUNTER_COUNT } from '../src/contract'
 import {
+  allowAll,
   batch,
   COMPLETE_FLAGS,
   postBatch,
@@ -67,6 +70,40 @@ describe('POST /v1/batches validation', () => {
     for (const body of ['{', '[]', 'null', '"batch"']) {
       const response = await postRaw(body)
       expect(response.status).toBe(400)
+    }
+  })
+
+  // A browser posts these media types cross-origin without a preflight, so
+  // accepting them would let any web page make its visitors post batches.
+  it('answers 415 to a body not declared as application/json', async () => {
+    const body = JSON.stringify(batch())
+    for (const contentType of [
+      'text/plain',
+      'text/plain;charset=UTF-8',
+      'application/x-www-form-urlencoded',
+      'multipart/form-data; boundary=x',
+      'application/jsonx',
+    ]) {
+      const response = await postRaw(body, { headers: { 'Content-Type': contentType } })
+      expect(response.status, contentType).toBe(415)
+      expect(await response.json()).toEqual({ error: 'unsupported_media_type' })
+    }
+    const now = new Date(`${TODAY}T12:00:00Z`)
+    const missing = await createApp({ now: () => now }).request(
+      '/v1/batches',
+      { method: 'POST', body },
+      { ...env, RATE_LIMITER: allowAll },
+    )
+    expect(missing.status).toBe(415)
+
+    expect(await quality()).toEqual({ unsupported_media_type: 6 })
+    expect(await rows('SELECT * FROM batch_ids')).toEqual([])
+  })
+
+  it('accepts application/json with parameters and in any case', async () => {
+    for (const contentType of ['application/json; charset=utf-8', 'Application/JSON']) {
+      const response = await postBatch(batch(), { headers: { 'Content-Type': contentType } })
+      expect(response.status, contentType).toBe(202)
     }
   })
 
@@ -213,6 +250,7 @@ describe('POST /v1/batches validation', () => {
     await postBatch(batch({ installation: { day: '2026-12-08' } }))
     await postRaw('x'.repeat(MAX_BODY_BYTES + 1))
     await postBatch(batch(), { rateLimiter: { limit: async () => ({ success: false }) } })
+    await postBatch(batch(), { headers: { 'Content-Type': 'text/plain' } })
 
     expect(await quality()).toEqual({
       accepted: 1,
@@ -221,6 +259,7 @@ describe('POST /v1/batches validation', () => {
       outside_day_window: 1,
       too_large: 1,
       rate_limited: 1,
+      unsupported_media_type: 1,
     })
   })
 

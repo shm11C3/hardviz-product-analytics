@@ -388,6 +388,7 @@ describe('data quality beside every metric', () => {
         tooLarge: 0,
         rateLimited: 0,
         outsideDayWindow: 0,
+        unsupportedMediaType: 0,
       })
       expect(body.dataQuality.suspectPeriods).toEqual([
         {

@@ -48,6 +48,20 @@ function parseJson(body: Uint8Array): unknown {
 }
 
 /**
+ * Whether the request declares a JSON body. A browser sends `text/plain`,
+ * form, and multipart bodies cross-origin without a CORS preflight, and this
+ * route answers no preflight, so requiring `application/json` keeps any web
+ * page from making its visitors' browsers post batches. It does not stop a
+ * non-browser client, which can send any header.
+ */
+function isJsonContentType(request: Request): boolean {
+  const value = request.headers.get('Content-Type')
+  if (value === null) return false
+  const mediaType = value.split(';', 1)[0] ?? ''
+  return mediaType.trim().toLowerCase() === 'application/json'
+}
+
+/**
  * The connection's address, which keys the edge rate limit and is used for
  * nothing else: it is neither stored nor logged.
  */
@@ -56,8 +70,8 @@ function rateLimitKey(request: Request): string {
 }
 
 /**
- * POST /v1/batches: rate limit, body cap, strict validation, then ingest.
- * Each handled response (202, 400, 413, 429) increments a quality counter for
+ * POST /v1/batches: rate limit, media type, body cap, strict validation, then
+ * ingest. Each handled response (202, 400, 413, 415, 429) increments a quality counter for
  * the UTC day of receipt; a thrown error, such as a malformed GO_LIVE_MONTH,
  * answers 500 and is not counted.
  */
@@ -78,6 +92,11 @@ export function batchesRoute(options: AppOptions): Hono<AppEnv> {
     if (!success) {
       await incrementQuality(db, today, 'rate_limited')
       return context.json({ error: 'rate_limited' }, 429)
+    }
+
+    if (!isJsonContentType(context.req.raw)) {
+      await incrementQuality(db, today, 'unsupported_media_type')
+      return context.json({ error: 'unsupported_media_type' }, 415)
     }
 
     const body = await readCappedBody(context.req.raw, MAX_BODY_BYTES)
