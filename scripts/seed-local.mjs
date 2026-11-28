@@ -137,6 +137,12 @@ function plan() {
       body: JSON.stringify(oversized),
       expected: { status: 413, reason: 'too_large' },
     },
+    {
+      label: 'text/plain body (browser, no preflight)',
+      body: valid[0].body,
+      contentType: 'text/plain',
+      expected: { status: 415, reason: 'unsupported_media_type' },
+    },
   ]
 }
 
@@ -170,6 +176,7 @@ const QUALITY_FIELDS = [
   'outsideDayWindow',
   'tooLarge',
   'rateLimited',
+  'unsupportedMediaType',
 ]
 
 /** `value` as a string padded to `width` columns, for the aligned tables. */
@@ -218,7 +225,7 @@ async function main() {
     const send = () =>
       fetch(`${BASE_URL}/v1/batches`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': request.contentType ?? 'application/json' },
         body: request.body,
       })
     let actual = await outcomeOf(await send())
@@ -245,6 +252,7 @@ async function main() {
     outsideDayWindow: 1,
     tooLarge: 1,
     rateLimited,
+    unsupportedMediaType: 1,
   }
 
   console.log(`\nQuality counters for ${today} (GET /v1/public/*, dataQuality)`)

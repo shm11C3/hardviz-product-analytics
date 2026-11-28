@@ -113,6 +113,7 @@ export interface QualityDay {
   tooLarge: number
   rateLimited: number
   outsideDayWindow: number
+  unsupportedMediaType: number
 }
 
 export interface SuspectPeriod {
@@ -136,6 +137,7 @@ const QUALITY_FIELDS: Record<QualityCounter, keyof Omit<QualityDay, 'day'>> = {
   too_large: 'tooLarge',
   rate_limited: 'rateLimited',
   outside_day_window: 'outsideDayWindow',
+  unsupported_media_type: 'unsupportedMediaType',
 }
 
 /** Quality counters and suspect marks for the days in `days`, published beside every metric. */
@@ -169,6 +171,7 @@ export async function dataQuality(db: D1Database, days: Range): Promise<DataQual
       tooLarge: 0,
       rateLimited: 0,
       outsideDayWindow: 0,
+      unsupportedMediaType: 0,
     }
     entry[QUALITY_FIELDS[row.counter as QualityCounter]] = row.value as number
     byDay.set(day, entry)
