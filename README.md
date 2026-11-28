@@ -21,7 +21,8 @@ disagree, the contract wins and this README is the bug.
 
 ## Status
 
-Not deployed. No released version of HardwareVisualizer sends analytics yet.
+Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
+No released version of HardwareVisualizer sends analytics yet.
 
 ## What the service stores
 
@@ -63,13 +64,14 @@ The body is one contract v1 batch. Its JSON Schema is
 client tests serialize too. Keeping the schema, the examples, and the client in
 step is a manual review step on both sides; see the pull request checklist.
 
-| Status | Body                             | When                                                                                    |
-| ------ | -------------------------------- | --------------------------------------------------------------------------------------- |
-| `202`  | `{"status":"accepted"}`          | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
-| `400`  | `{"error":"invalid"}`            | Not a strict contract v1 batch                                                          |
-| `400`  | `{"error":"outside_day_window"}` | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
-| `413`  | `{"error":"too_large"}`          | Body over 8 KiB                                                                         |
-| `429`  | `{"error":"rate_limited"}`       | Edge rate limit reached for the connection                                              |
+| Status | Body                                 | When                                                                                    |
+| ------ | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `202`  | `{"status":"accepted"}`              | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
+| `400`  | `{"error":"invalid"}`                | Not a strict contract v1 batch                                                          |
+| `400`  | `{"error":"outside_day_window"}`     | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
+| `413`  | `{"error":"too_large"}`              | Body over 8 KiB                                                                         |
+| `415`  | `{"error":"unsupported_media_type"}` | `Content-Type` is not `application/json`                                                |
+| `429`  | `{"error":"rate_limited"}`           | Edge rate limit reached for the connection                                              |
 
 Validation follows the design's service contract: unknown fields are rejected
 at every level; every enum is checked against the published v1 lists; at most
@@ -78,6 +80,13 @@ at every level; every enum is checked against the published v1 lists; at most
 month, 2026-12 (the `GO_LIVE_MONTH` var in [`wrangler.jsonc`](wrangler.jsonc));
 a `flags` array holds exactly one variant of each exclusive group; and `provider_available.*` is accepted only with `osFamily` `windows`.
 Each response is added to that day's quality counters by outcome.
+
+The `application/json` requirement is what keeps web pages out. A browser sends
+`text/plain`, form, and multipart bodies to another origin without a CORS
+preflight, and this route answers no preflight, so any page could otherwise make
+its visitors' browsers post batches from their own addresses, past the
+per-connection rate limit. It does not stop a client outside a browser, which
+can send any header; the endpoint stays unauthenticated by design.
 
 ## Retention job
 
@@ -203,6 +212,26 @@ Workflows reference actions by tag, and
 commit each tag resolves to. After adding a workflow or changing a `uses:`
 line, run [`gh actions-lock`](https://github.com/github/gh-actions-lock) and
 commit the updated lockfile. CI fails when the two disagree.
+
+## Deployment
+
+Every push to `main` deploys to production once CI passes on it.
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), a workflow
+separate from CI, starts when a CI run for a push to `main` succeeds, checks
+out the commit that run checked, applies pending D1 migrations with
+`wrangler d1 migrations apply --remote`, then runs `wrangler deploy`. It can
+also be started by hand on `main`. Only one deploy runs at a time and none is
+cancelled, so a deploy never stops between migrating and deploying. A
+migration must therefore keep the currently deployed code working.
+
+The deploy workflow reads two secrets from the `production` environment:
+
+| Secret                  | Value                                                                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The account that owns the Worker and the D1 database                                                                                                             |
+| `CLOUDFLARE_API_TOKEN`  | An account API token with **Workers Scripts: Edit** and **D1: Edit** on that account, and **Workers Routes: Edit** on the `hardviz.com` zone (the custom domain) |
+
+No other workflow and no pull request run receives them.
 
 ## License
 
