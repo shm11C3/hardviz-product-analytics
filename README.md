@@ -215,22 +215,23 @@ commit the updated lockfile. CI fails when the two disagree.
 
 ## Deployment
 
-Every push to `main` deploys to production once all CI checks pass. The
-`deploy` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) first
-applies pending D1 migrations with
-`wrangler d1 migrations apply --remote`, then runs `wrangler deploy`. Runs on
-`main` are never cancelled, and only one deploy runs at a time, so a deploy is
-never stopped between migrating and deploying. A migration must therefore keep
-the currently deployed code working.
+Every push to `main` deploys to production once CI passes on it.
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), a workflow
+separate from CI, starts when a CI run for a push to `main` succeeds, checks
+out the commit that run checked, applies pending D1 migrations with
+`wrangler d1 migrations apply --remote`, then runs `wrangler deploy`. It can
+also be started by hand on `main`. Only one deploy runs at a time and none is
+cancelled, so a deploy never stops between migrating and deploying. A
+migration must therefore keep the currently deployed code working.
 
-The job reads two secrets from the `production` environment:
+The deploy workflow reads two secrets from the `production` environment:
 
 | Secret                  | Value                                                                                                                                                            |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID` | The account that owns the Worker and the D1 database                                                                                                             |
 | `CLOUDFLARE_API_TOKEN`  | An account API token with **Workers Scripts: Edit** and **D1: Edit** on that account, and **Workers Routes: Edit** on the `hardviz.com` zone (the custom domain) |
 
-No other job and no pull request run receives them.
+No other workflow and no pull request run receives them.
 
 ## License
 
