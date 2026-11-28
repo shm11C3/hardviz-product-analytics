@@ -21,7 +21,8 @@ disagree, the contract wins and this README is the bug.
 
 ## Status
 
-Not deployed. No released version of HardwareVisualizer sends analytics yet.
+Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
+No released version of HardwareVisualizer sends analytics yet.
 
 ## What the service stores
 
@@ -211,6 +212,25 @@ Workflows reference actions by tag, and
 commit each tag resolves to. After adding a workflow or changing a `uses:`
 line, run [`gh actions-lock`](https://github.com/github/gh-actions-lock) and
 commit the updated lockfile. CI fails when the two disagree.
+
+## Deployment
+
+Every push to `main` deploys to production once all CI checks pass. The
+`deploy` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) first
+applies pending D1 migrations with
+`wrangler d1 migrations apply --remote`, then runs `wrangler deploy`. Runs on
+`main` are never cancelled, and only one deploy runs at a time, so a deploy is
+never stopped between migrating and deploying. A migration must therefore keep
+the currently deployed code working.
+
+The job reads two secrets from the `production` environment:
+
+| Secret                  | Value                                                                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | The account that owns the Worker and the D1 database                                                                                                             |
+| `CLOUDFLARE_API_TOKEN`  | An account API token with **Workers Scripts: Edit** and **D1: Edit** on that account, and **Workers Routes: Edit** on the `hardviz.com` zone (the custom domain) |
+
+No other job and no pull request run receives them.
 
 ## License
 
