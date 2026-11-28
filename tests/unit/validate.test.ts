@@ -175,6 +175,23 @@ describe('validateBatch', () => {
         expect(validate(valid({ appVersion: value }))).toEqual(INVALID)
       }
     })
+
+    // A pattern test or a string comparison would coerce ['x'] to 'x'.
+    it('refuses a one-element array holding an otherwise valid value', () => {
+      const wrap = (body: Json, key: string) => ({ ...body, [key]: [body[key]] })
+      for (const key of ['batchId', 'appVersion', 'cohortMonth', 'osFamily', 'cpuArch']) {
+        expect(validate(wrap(valid(), key)), key).toEqual(INVALID)
+      }
+      const installation = { ...(valid().installation as Json), monthToken: MONTH_TOKEN }
+      for (const key of ['day', 'dayToken', 'month', 'monthToken']) {
+        expect(validate({ ...valid(), installation: wrap(installation, key) }), key).toEqual(
+          INVALID,
+        )
+      }
+      for (const key of ['day', 'name', 'count']) {
+        expect(validate(valid({ counters: [wrap(counter(), key)] })), key).toEqual(INVALID)
+      }
+    })
   })
 
   describe('installation', () => {

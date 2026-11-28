@@ -179,8 +179,10 @@ mutation score. `tsconfigFile` is empty in `stryker.config.json` because
 TypeScript 7 has no JavaScript API for Stryker's tsconfig rewriting.
 
 The surviving mutants are equivalent: they change no observable behavior.
-Examples are the `typeof value === 'string'` guards in front of checks that
-also refuse non-strings, `?.` on D1 batch results that are always present,
+Examples are the `typeof value === 'string'` guards in `oneOf()` and `day()`,
+whose allowlist lookup and strict date comparison also refuse non-strings
+(the guards in `matching()` and `month()` are not: a pattern test or string
+comparison coerces `['1.12.0']` to `'1.12.0'`), `?.` on D1 batch results that are always present,
 the anchors of a day pattern whose match is also compared to the formatted
 date, and the flag-count limits that the uniqueness and exclusive-group
 checks already enforce. A new survivor outside this kind needs a test.
