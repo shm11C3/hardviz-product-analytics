@@ -6,7 +6,3 @@ coverage/
 dist/
 .DS_Store
 *.log
-
-# Mutation testing
-.stryker-tmp/
-reports/

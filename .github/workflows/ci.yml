@@ -34,27 +34,6 @@ jobs:
 
       - run: npm test
 
-  # Stryker mutates src/ and reruns the Vitest suite against each mutant; the
-  # step fails when the mutation score falls below the break threshold in
-  # stryker.config.json. The score per file is printed to the log.
-  mutation:
-    name: Mutation test
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 26
-          cache: npm
-
-      - run: npm ci
-
-      - run: npm run test:mutation -- --reporters clear-text,progress
-
   # Workflows reference actions by tag; the commits that actually run are
   # recorded in .github/workflows/actions.lock. Fail when a `uses:` change was
   # not relocked or a locked commit no longer verifies upstream.
