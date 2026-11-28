@@ -158,6 +158,32 @@ Tests run inside the Workers runtime through
 [`@cloudflare/vitest-plugin`](https://www.npmjs.com/package/@cloudflare/vitest-plugin),
 so storage behaves like D1 in production.
 
+| Directory            | Scope                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `tests/unit/`        | Pure modules (dates, contract, validation, ranges, suppression rules) called directly.   |
+| `tests/integration/` | Ingest, retention, and metric functions against D1; HTTP edge cases through `createApp`. |
+| `tests/e2e/`         | The Worker entry point with its wrangler.jsonc bindings and its own (faked) clock.       |
+| `tests/*.test.ts`    | Contract behavior over HTTP: validation, ingest, public endpoints, schema, retention.    |
+
+### Mutation testing
+
+```bash
+npm run test:mutation
+```
+
+[Stryker](https://stryker-mutator.io/) mutates `src/` and runs the same Vitest
+suite inside workerd against each mutant. It takes a few minutes and writes an
+HTML report to `reports/mutation/mutation.html`. The run fails below a 90%
+mutation score. `tsconfigFile` is empty in `stryker.config.json` because
+TypeScript 7 has no JavaScript API for Stryker's tsconfig rewriting.
+
+The surviving mutants are equivalent: they change no observable behavior.
+Examples are the `typeof value === 'string'` guards in front of checks that
+also refuse non-strings, `?.` on D1 batch results that are always present,
+the anchors of a day pattern whose match is also compared to the formatted
+date, and the flag-count limits that the uniqueness and exclusive-group
+checks already enforce. A new survivor outside this kind needs a test.
+
 ## Local preview
 
 Run the Worker on your machine and fill it with synthetic batches. Both

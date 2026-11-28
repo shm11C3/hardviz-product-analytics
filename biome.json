@@ -1,7 +1,15 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
   "files": {
-    "includes": ["**", "!node_modules", "!.wrangler", "!coverage", "!.claude"]
+    "includes": [
+      "**",
+      "!node_modules",
+      "!.wrangler",
+      "!coverage",
+      "!.claude",
+      "!reports",
+      "!.stryker-tmp"
+    ]
   },
   "formatter": {
     "enabled": true,
