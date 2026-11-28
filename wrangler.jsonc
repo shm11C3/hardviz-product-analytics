@@ -13,10 +13,8 @@
     {
       "binding": "DB",
       "database_name": "hardviz-product-analytics",
-      // Placeholder until the database exists. Replace it with the id that
-      // `wrangler d1 create hardviz-product-analytics` prints before the first
-      // deploy; local development and tests do not read it.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // The production database. Local development and tests do not read it.
+      "database_id": "0a8c2b1c-6fc1-43f6-9eae-ff5305a78081",
       "migrations_dir": "migrations"
     }
   ],
