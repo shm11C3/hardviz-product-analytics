@@ -159,6 +159,13 @@ Tests run inside the Workers runtime through
 [`@cloudflare/vitest-plugin`](https://www.npmjs.com/package/@cloudflare/vitest-plugin),
 so storage behaves like D1 in production.
 
+| Directory            | Scope                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `tests/unit/`        | Pure modules (dates, contract, validation, ranges, suppression rules) called directly.   |
+| `tests/integration/` | Ingest, retention, and metric functions against D1; HTTP edge cases through `createApp`. |
+| `tests/e2e/`         | The Worker entry point with its wrangler.jsonc bindings and its own (faked) clock.       |
+| `tests/*.test.ts`    | Contract behavior over HTTP: validation, ingest, public endpoints, schema, retention.    |
+
 ## Local preview
 
 Run the Worker on your machine and fill it with synthetic batches. Both
