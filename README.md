@@ -22,7 +22,10 @@ disagree, the contract wins and this README is the bug.
 ## Status
 
 Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
-No released version of HardwareVisualizer sends analytics yet.
+HardwareVisualizer 1.13.0, released on 2026-12-06, is the first version that
+sends analytics. Its releases report `appVersion` as `1.0.0` whatever their real
+version, so `2026-12` is marked suspect and app-version breakdowns are not
+usable until the client is fixed.
 
 ## What the service stores
 
