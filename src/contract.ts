@@ -31,6 +31,7 @@ export const PRODUCT_EVENTS = [
   'capability.insight_opened.gpu',
   'capability.insight_opened.process',
   'capability.insight_opened.snapshot',
+  'capability.insight_opened.storage',
 ] as const
 export type ProductEvent = (typeof PRODUCT_EVENTS)[number]
 
