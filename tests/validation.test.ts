@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
-import { MAX_BODY_BYTES, MAX_COUNTER_COUNT } from '../src/contract'
+import { MAX_BODY_BYTES, MAX_COUNTER_COUNT, PRODUCT_EVENTS } from '../src/contract'
 import {
   allowAll,
   batch,
@@ -124,6 +124,11 @@ describe('POST /v1/batches validation', () => {
     const streamed = await postRaw(stream)
     expect(streamed.status).toBe(413)
     expect(await streamed.json()).toEqual({ error: 'too_large' })
+  })
+
+  it('accepts every published Product Event, including capability.insight_opened.storage', async () => {
+    expect(PRODUCT_EVENTS).toContain('capability.insight_opened.storage')
+    await expectAccepted(batch({ counters: PRODUCT_EVENTS.map((name) => counter(name, 1)) }))
   })
 
   it('caps counters and flags at 64 entries', async () => {
