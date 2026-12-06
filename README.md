@@ -56,6 +56,17 @@ aggregate count with no token in it.
 
 Rate limiting happens per connection at the edge and keeps nothing in D1.
 
+## Processing location
+
+The production D1 database runs in Cloudflare's Asia-Pacific region (`apac`).
+No D1 jurisdiction is set, so this is where the database runs and stores its
+data, not a data-locality guarantee. Read replication is disabled, so the
+database has no read replicas in other regions.
+
+This is the location of stored data. Cloudflare's network receives each request
+before the Worker writes to D1; the privacy notice describes what Cloudflare
+processes in doing so.
+
 ## Ingest: `POST /v1/batches`
 
 The body is one contract v1 batch. Its JSON Schema is
