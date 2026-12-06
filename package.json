@@ -21,7 +21,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "hono": "4.13.19"
+    "hono": "4.13.23"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
