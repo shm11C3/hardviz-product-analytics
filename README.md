@@ -23,12 +23,12 @@ disagree, the contract wins and this README is the bug.
 
 Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
 HardwareVisualizer 1.13.0, released on 2026-12-06, is the first version that
-sends analytics. Its releases report `appVersion` as `1.0.0` whatever their real
-version, so `2026-12` is marked suspect. A client fix does not relabel stored
-counts: a period counts an installation under the version of its first accepted
-batch, so every period already counted as `1.0.0` keeps that wrong version, and
-app-version breakdowns are usable only for periods first counted by a fixed
-client.
+sends analytics. It reports `appVersion` as `1.0.0` whatever its real version;
+1.13.1, released on 2026-12-07, sends the real version. A client fix does not
+relabel stored counts: a period counts an installation under the version of its
+first accepted batch, so every period already counted as `1.0.0` keeps that
+wrong version. `2026-12` is marked suspect for this reason, and app-version
+breakdowns are usable only for periods first counted by 1.13.1 or later.
 
 ## What the service stores
 
