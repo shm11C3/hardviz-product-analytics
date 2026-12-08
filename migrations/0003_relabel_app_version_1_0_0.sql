@@ -24,9 +24,8 @@ DO UPDATE SET installations = installations + excluded.installations;
 
 DELETE FROM active_installations WHERE app_version = '1.0.0';
 
--- The 2026-12 suspect mark said the version breakdown is wrong. It stays, so
--- the correction is published beside the month, with a reason that says what
--- was done.
-UPDATE suspect_periods
-SET reason = 'HardwareVisualizer 1.13.0 sent app_version 1.0.0 (CARGO_PKG_VERSION, which the release build does not update). Those rows were relabeled 1.13.0 by migration 0003, and ingest maps 1.0.0 to 1.13.0. Totals, OS, architecture, and cohort were never affected.'
-WHERE period_kind = 'month' AND period = '2026-12';
+-- The 2026-12 suspect mark was recorded for this version label alone, and the
+-- label is now right, so the mark is removed. The README's Corrections section
+-- records what was changed. A mark with any other reason is kept.
+DELETE FROM suspect_periods
+WHERE period_kind = 'month' AND period = '2026-12' AND reason LIKE 'app_version is 1.0.0%';

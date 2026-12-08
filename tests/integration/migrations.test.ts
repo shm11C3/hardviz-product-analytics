@@ -25,6 +25,17 @@ async function insertInstallations(
     .run()
 }
 
+async function insertMarks(marks: [string, string, string][]): Promise<void> {
+  await env.DB.batch(
+    marks.map(([periodKind, period, reason]) =>
+      env.DB.prepare(
+        `INSERT INTO suspect_periods (period_kind, period, reason, marked_on)
+         VALUES (?, ?, ?, '2026-12-06')`,
+      ).bind(periodKind, period, reason),
+    ),
+  )
+}
+
 const installationRows = () =>
   rows(
     `SELECT period_kind, period, os_family, app_version, installations
@@ -85,27 +96,30 @@ describe('0003_relabel_app_version_1_0_0', () => {
     expect(await installationRows()).toEqual(once)
   })
 
-  it('rewrites the reason of the 2026-12 suspect mark and no other mark', async () => {
-    await env.DB.batch(
+  it('removes the 2026-12 suspect mark for the version label and keeps other marks', async () => {
+    await insertMarks([
       [
-        ['month', '2026-12', 'app_version is 1.0.0 for every release'],
-        ['day', '2026-12-10', 'Spike in one app version'],
-      ].map(([periodKind, period, reason]) =>
-        env.DB.prepare(
-          `INSERT INTO suspect_periods (period_kind, period, reason, marked_on)
-           VALUES (?, ?, ?, '2026-12-06')`,
-        ).bind(periodKind, period, reason),
-      ),
-    )
+        'month',
+        '2026-12',
+        'app_version is 1.0.0 for every release: the client sends CARGO_PKG_VERSION',
+      ],
+      ['day', '2026-12-10', 'Spike in one app version'],
+    ])
 
     await rerun(MIGRATION)
 
-    const marks = await rows<{ period: string; reason: string; marked_on: string }>(
-      'SELECT period, reason, marked_on FROM suspect_periods ORDER BY period',
-    )
-    expect(marks.map((mark) => mark.period)).toEqual(['2026-12', '2026-12-10'])
-    expect(marks[0]?.reason).toContain('relabeled 1.13.0 by migration 0003')
-    expect(marks[0]?.marked_on).toBe('2026-12-06')
-    expect(marks[1]?.reason).toBe('Spike in one app version')
+    expect(await rows('SELECT period_kind, period FROM suspect_periods')).toEqual([
+      { period_kind: 'day', period: '2026-12-10' },
+    ])
+  })
+
+  it('keeps a 2026-12 mark recorded for another reason', async () => {
+    await insertMarks([['month', '2026-12', 'Spike in one OS family']])
+
+    await rerun(MIGRATION)
+
+    expect(await rows('SELECT reason FROM suspect_periods')).toEqual([
+      { reason: 'Spike in one OS family' },
+    ])
   })
 })

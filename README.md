@@ -160,7 +160,7 @@ npx wrangler d1 execute hardviz-product-analytics --remote --command \
 ## Corrections
 
 Stored rows have been rewritten once, as a reviewed exception to the rule
-above. The affected period keeps its mark, and the mark says what was changed.
+above. This section is the record of it.
 
 **App version `1.0.0`, 2026-12 (from day 2026-12-06).** HardwareVisualizer
 1.13.0 sent `appVersion` `1.0.0`: its `CARGO_PKG_VERSION`, which the release
@@ -169,7 +169,8 @@ build does not update. 1.13.1 sends the release version, and no release before
 [`migrations/0003`](migrations/0003_relabel_app_version_1_0_0.sql) relabels the
 stored `1.0.0` Active Installation rows as `1.13.0`, and ingest maps `1.0.0` to
 `1.13.0` (`MISREPORTED_APP_VERSIONS` in [`src/contract.ts`](src/contract.ts)).
-No count changed, and the other tables hold no app version.
+No count changed, and the other tables hold no app version. The 2026-12
+suspect mark, recorded for this label alone, was removed by the same migration.
 
 ## Development
 
