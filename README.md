@@ -176,6 +176,27 @@ stored `1.0.0` Active Installation rows as `1.13.0`, and ingest maps `1.0.0` to
 No count changed, and the other tables hold no app version. The 2026-12
 suspect mark, recorded for this label alone, was removed by the same migration.
 
+The deploy applies the migration before the new code runs, so a batch the old
+code accepts in between is stored as `1.0.0`. After the deploy, look for such
+rows:
+
+```bash
+npx wrangler d1 execute hardviz-product-analytics --remote --command \
+  "SELECT * FROM active_installations WHERE app_version = '1.0.0'"
+```
+
+If any is left, run the migration file again as one request:
+
+```bash
+npx wrangler d1 execute hardviz-product-analytics --remote \
+  --file migrations/0003_relabel_app_version_1_0_0.sql
+```
+
+Never run its `INSERT` and `DELETE` as separate commands: if the `DELETE` then
+failed, running the `INSERT` again would add the same rows twice. If the
+command fails, run the query above, and compare the `1.13.0` rows with those
+before the run, before trying again.
+
 ## Development
 
 ```bash

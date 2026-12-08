@@ -42,6 +42,10 @@ const installationRows = () =>
      FROM active_installations ORDER BY period_kind, period, os_family, app_version`,
   )
 
+/** The reason recorded in production for the 2026-12 mark, word for word. */
+const VERSION_LABEL_REASON =
+  'app_version is 1.0.0 for every release: the client sends CARGO_PKG_VERSION, which the release build does not update. Version breakdowns are wrong; totals, OS, architecture, and cohort are unaffected.'
+
 describe('0003_relabel_app_version_1_0_0', () => {
   const MIGRATION = '0003_relabel_app_version_1_0_0.sql'
 
@@ -98,11 +102,7 @@ describe('0003_relabel_app_version_1_0_0', () => {
 
   it('removes the 2026-12 suspect mark for the version label and keeps other marks', async () => {
     await insertMarks([
-      [
-        'month',
-        '2026-12',
-        'app_version is 1.0.0 for every release: the client sends CARGO_PKG_VERSION',
-      ],
+      ['month', '2026-12', VERSION_LABEL_REASON],
       ['day', '2026-12-10', 'Spike in one app version'],
     ])
 
@@ -113,13 +113,18 @@ describe('0003_relabel_app_version_1_0_0', () => {
     ])
   })
 
-  it('keeps a 2026-12 mark recorded for another reason', async () => {
-    await insertMarks([['month', '2026-12', 'Spike in one OS family']])
+  it('keeps a 2026-12 mark recorded for another reason, even one naming the label', async () => {
+    for (const reason of [
+      'Spike in one OS family',
+      'app_version is 1.0.0; also an unexplained OS spike',
+      `${VERSION_LABEL_REASON} Also a spike in one OS family.`,
+    ]) {
+      await env.DB.prepare('DELETE FROM suspect_periods').run()
+      await insertMarks([['month', '2026-12', reason]])
 
-    await rerun(MIGRATION)
+      await rerun(MIGRATION)
 
-    expect(await rows('SELECT reason FROM suspect_periods')).toEqual([
-      { reason: 'Spike in one OS family' },
-    ])
+      expect(await rows('SELECT reason FROM suspect_periods')).toEqual([{ reason }])
+    }
   })
 })
