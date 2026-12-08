@@ -11,6 +11,7 @@ import {
   MAX_COUNTER_COUNT,
   MAX_COUNTERS,
   MAX_FLAGS,
+  MISREPORTED_APP_VERSIONS,
   OS_FAMILIES,
   type OsFamily,
   PRODUCT_EVENTS,
@@ -113,6 +114,14 @@ function matching(value: unknown, pattern: RegExp): string {
   return value
 }
 
+/** A valid app version, with a misreported one replaced by the release that sent it. */
+function appVersion(value: unknown): string {
+  const version = matching(value, APP_VERSION)
+  return Object.hasOwn(MISREPORTED_APP_VERSIONS, version)
+    ? (MISREPORTED_APP_VERSIONS[version] as string)
+    : version
+}
+
 /** `value` when it is a real UTC calendar date `YYYY-MM-DD`; aborts otherwise. */
 function day(value: unknown): string {
   check(typeof value === 'string' && isUtcDay(value))
@@ -185,7 +194,7 @@ function parseBatch(value: unknown, goLiveMonth: string): Batch {
     schemaVersion: SCHEMA_VERSION,
     consentVersion: CONSENT_VERSION,
     batchId: matching(raw.batchId, BATCH_ID),
-    appVersion: matching(raw.appVersion, APP_VERSION),
+    appVersion: appVersion(raw.appVersion),
     osFamily,
     cpuArch: oneOf(raw.cpuArch, CPU_ARCHES),
     cohortMonth: month(raw.cohortMonth),

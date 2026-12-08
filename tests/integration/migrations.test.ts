@@ -1,0 +1,111 @@
+import { env } from 'cloudflare:workers'
+import { describe, expect, it } from 'vitest'
+import { rows } from '../helpers'
+
+/** Runs one migration's statements again, on whatever the tables hold now. */
+async function rerun(name: string): Promise<void> {
+  const migration = env.TEST_MIGRATIONS.find((candidate) => candidate.name === name)
+  if (migration === undefined) throw new Error(`no migration named ${name}`)
+  await env.DB.batch(migration.queries.map((query) => env.DB.prepare(query)))
+}
+
+async function insertInstallations(
+  periodKind: string,
+  period: string,
+  osFamily: string,
+  appVersion: string,
+  installations: number,
+): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO active_installations
+       (period_kind, period, cohort_month, os_family, cpu_arch, app_version, installations)
+     VALUES (?, ?, '2026-12', ?, 'x86_64', ?, ?)`,
+  )
+    .bind(periodKind, period, osFamily, appVersion, installations)
+    .run()
+}
+
+const installationRows = () =>
+  rows(
+    `SELECT period_kind, period, os_family, app_version, installations
+     FROM active_installations ORDER BY period_kind, period, os_family, app_version`,
+  )
+
+describe('0003_relabel_app_version_1_0_0', () => {
+  const MIGRATION = '0003_relabel_app_version_1_0_0.sql'
+
+  it('relabels 1.0.0 as 1.13.0, adding to an existing 1.13.0 row', async () => {
+    await insertInstallations('day', '2026-12-06', 'windows', '1.0.0', 8)
+    await insertInstallations('day', '2026-12-07', 'windows', '1.0.0', 12)
+    await insertInstallations('day', '2026-12-07', 'windows', '1.13.0', 2)
+    await insertInstallations('day', '2026-12-07', 'linux', '1.13.1', 5)
+    await insertInstallations('month', '2026-12', 'windows', '1.0.0', 15)
+
+    await rerun(MIGRATION)
+
+    expect(await installationRows()).toEqual([
+      {
+        period_kind: 'day',
+        period: '2026-12-06',
+        os_family: 'windows',
+        app_version: '1.13.0',
+        installations: 8,
+      },
+      {
+        period_kind: 'day',
+        period: '2026-12-07',
+        os_family: 'linux',
+        app_version: '1.13.1',
+        installations: 5,
+      },
+      {
+        period_kind: 'day',
+        period: '2026-12-07',
+        os_family: 'windows',
+        app_version: '1.13.0',
+        installations: 14,
+      },
+      {
+        period_kind: 'month',
+        period: '2026-12',
+        os_family: 'windows',
+        app_version: '1.13.0',
+        installations: 15,
+      },
+    ])
+  })
+
+  it('changes nothing when run again', async () => {
+    await insertInstallations('day', '2026-12-06', 'windows', '1.0.0', 8)
+    await rerun(MIGRATION)
+    const once = await installationRows()
+
+    await rerun(MIGRATION)
+
+    expect(await installationRows()).toEqual(once)
+  })
+
+  it('rewrites the reason of the 2026-12 suspect mark and no other mark', async () => {
+    await env.DB.batch(
+      [
+        ['month', '2026-12', 'app_version is 1.0.0 for every release'],
+        ['day', '2026-12-10', 'Spike in one app version'],
+      ].map(([periodKind, period, reason]) =>
+        env.DB.prepare(
+          `INSERT INTO suspect_periods (period_kind, period, reason, marked_on)
+           VALUES (?, ?, ?, '2026-12-06')`,
+        ).bind(periodKind, period, reason),
+      ),
+    )
+
+    await rerun(MIGRATION)
+
+    const marks = await rows<{ period: string; reason: string; marked_on: string }>(
+      'SELECT period, reason, marked_on FROM suspect_periods ORDER BY period',
+    )
+    expect(marks.map((mark) => mark.period)).toEqual(['2026-12', '2026-12-10'])
+    expect(marks[0]?.reason).toContain('relabeled 1.13.0 by migration 0003')
+    expect(marks[0]?.marked_on).toBe('2026-12-06')
+    expect(marks[1]?.reason).toBe('Spike in one app version')
+  })
+})

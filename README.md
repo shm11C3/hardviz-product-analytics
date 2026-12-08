@@ -22,7 +22,7 @@ disagree, the contract wins and this README is the bug.
 ## Status
 
 Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
-No released version of HardwareVisualizer sends analytics yet.
+HardwareVisualizer sends analytics from 1.13.0 on.
 
 ## What the service stores
 
@@ -156,6 +156,20 @@ npx wrangler d1 execute hardviz-product-analytics --remote --command \
 ```
 
 `period_kind` is `day` or `month`; `period` is `YYYY-MM-DD` or `YYYY-MM`.
+
+## Corrections
+
+Stored rows have been rewritten once, as a reviewed exception to the rule
+above. The affected period keeps its mark, and the mark says what was changed.
+
+**App version `1.0.0`, 2026-12 (from day 2026-12-06).** HardwareVisualizer
+1.13.0 sent `appVersion` `1.0.0`: its `CARGO_PKG_VERSION`, which the release
+build does not update. 1.13.1 sends the release version, and no release before
+1.13.0 sends analytics, so every `1.0.0` is 1.13.0.
+[`migrations/0003`](migrations/0003_relabel_app_version_1_0_0.sql) relabels the
+stored `1.0.0` Active Installation rows as `1.13.0`, and ingest maps `1.0.0` to
+`1.13.0` (`MISREPORTED_APP_VERSIONS` in [`src/contract.ts`](src/contract.ts)).
+No count changed, and the other tables hold no app version.
 
 ## Development
 
