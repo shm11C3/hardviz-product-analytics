@@ -55,6 +55,14 @@ describe('POST /v1/batches ingest', () => {
     ])
   })
 
+  it('stores app version 1.0.0 as 1.13.0, the release that sent it', async () => {
+    await accept(batch({ appVersion: '1.0.0' }))
+
+    expect(await activeInstallations('day', TODAY)).toEqual([
+      { cohort_month: '2026-12', os_family: 'windows', app_version: '1.13.0', installations: 1 },
+    ])
+  })
+
   it('counts a month token only in the batch that carries it', async () => {
     const monthToken = randomToken()
     await accept(batch())

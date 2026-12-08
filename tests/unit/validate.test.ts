@@ -68,6 +68,19 @@ describe('validateBatch', () => {
     expect(Object.keys(result.batch.installation)).not.toContain('monthToken')
   })
 
+  it('stores 1.0.0, which HardwareVisualizer 1.13.0 sent, as 1.13.0', () => {
+    expect(validate(valid({ appVersion: '1.0.0' }))).toMatchObject({
+      ok: true,
+      batch: { appVersion: '1.13.0' },
+    })
+    for (const version of ['1.13.0', '1.13.1', '0.0.0', '1.0.1']) {
+      expect(validate(valid({ appVersion: version }))).toMatchObject({
+        ok: true,
+        batch: { appVersion: version },
+      })
+    }
+  })
+
   it('keeps the month token, flags, and counters it accepted', () => {
     const counters = [counter(), counter({ name: 'screen_view.usage', count: 3 })]
     const result = validate(
