@@ -22,7 +22,8 @@ disagree, the contract wins and this README is the bug.
 ## Status
 
 Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
-No released version of HardwareVisualizer sends analytics yet.
+HardwareVisualizer v1.13.0, released on 2026-12-06, is the first version that
+offers the opt-in. It sends nothing unless the user turns Product Analytics on.
 
 ## What the service stores
 
