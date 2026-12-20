@@ -69,6 +69,22 @@ export const COMPLETE_FLAGS = [
   'hardware.cpu_vendor.intel',
 ]
 
+/** The outcome flags a schema 2 Windows set carries: one per provider. */
+export const OUTCOME_FLAGS_V2 = [
+  'provider_available.pawnio_cpu',
+  'provider_not_answered.superio.no_chip',
+]
+
+/** A valid schema 2 Windows batch for {@link TODAY}; see {@link batch}. */
+export function batchV2(overrides: BatchOverrides = {}): Record<string, unknown> {
+  return batch({
+    schemaVersion: 2,
+    consentVersion: 2,
+    flags: [...COMPLETE_FLAGS, ...OUTCOME_FLAGS_V2],
+    ...overrides,
+  })
+}
+
 /** Every row a query returns. */
 export async function rows<T = Record<string, unknown>>(sql: string, ...params: unknown[]) {
   const { results } = await env.DB.prepare(sql)

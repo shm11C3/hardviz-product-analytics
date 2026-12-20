@@ -1,6 +1,15 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import { batch, COMPLETE_FLAGS, postBatch, quality, randomToken, rows, TODAY } from './helpers'
+import {
+  batch,
+  batchV2,
+  COMPLETE_FLAGS,
+  postBatch,
+  quality,
+  randomToken,
+  rows,
+  TODAY,
+} from './helpers'
 
 /** Posts `body` on `today` and asserts it was accepted. */
 async function accept(body: unknown, today = TODAY) {
@@ -108,9 +117,29 @@ describe('POST /v1/batches ingest', () => {
     await accept(batch())
     await accept(batch({ osFamily: 'linux' }))
 
-    expect(await rows('SELECT day, os_family, batches FROM flag_census ORDER BY 2')).toEqual([
-      { day: TODAY, os_family: 'linux', batches: 1 },
-      { day: TODAY, os_family: 'windows', batches: 2 },
+    expect(
+      await rows('SELECT day, os_family, schema_version, batches FROM flag_census ORDER BY 2'),
+    ).toEqual([
+      { day: TODAY, os_family: 'linux', schema_version: 1, batches: 1 },
+      { day: TODAY, os_family: 'windows', schema_version: 1, batches: 2 },
+    ])
+  })
+
+  it('stores the batch schema version on the census and the flag totals', async () => {
+    await accept(batch({ flags: COMPLETE_FLAGS }))
+    await accept(batchV2())
+
+    expect(await rows('SELECT schema_version, batches FROM flag_census ORDER BY 1')).toEqual([
+      { schema_version: 1, batches: 1 },
+      { schema_version: 2, batches: 1 },
+    ])
+    expect(
+      await rows(
+        "SELECT name, schema_version, total FROM flag_totals WHERE name LIKE 'provider%' ORDER BY 1",
+      ),
+    ).toEqual([
+      { name: 'provider_available.pawnio_cpu', schema_version: 2, total: 1 },
+      { name: 'provider_not_answered.superio.no_chip', schema_version: 2, total: 1 },
     ])
   })
 

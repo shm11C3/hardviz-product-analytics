@@ -1,13 +1,15 @@
 import {
   APP_VERSION_PATTERN,
   BATCH_ID_PATTERN,
-  CONSENT_VERSION,
+  CONSENT_VERSION_OF_SCHEMA,
+  type ConsentVersion,
   CPU_ARCHES,
   type CpuArch,
   DAY_WINDOW_DAYS,
   FLAG_GROUPS,
   type FlagGroup,
   flagAllowedOn,
+  flagSince,
   MAX_COUNTER_COUNT,
   MAX_COUNTERS,
   MAX_FLAGS,
@@ -16,7 +18,9 @@ import {
   type OsFamily,
   PRODUCT_EVENTS,
   type ProductEvent,
-  SCHEMA_VERSION,
+  providerOutcomeFlags,
+  SCHEMA_VERSIONS,
+  type SchemaVersion,
   STATE_FLAGS,
   type StateFlag,
   TOKEN_PATTERN,
@@ -30,8 +34,8 @@ export interface Counter {
 }
 
 export interface Batch {
-  schemaVersion: typeof SCHEMA_VERSION
-  consentVersion: typeof CONSENT_VERSION
+  schemaVersion: SchemaVersion
+  consentVersion: ConsentVersion
   batchId: string
   appVersion: string
   osFamily: OsFamily
@@ -151,18 +155,26 @@ function parseInstallation(value: unknown): Batch['installation'] {
 }
 
 /**
- * A complete flag set: known, unique, allowed on `osFamily`, and holding
- * exactly one variant of each exclusive group.
+ * A complete flag set: known, unique, introduced by `schemaVersion` or
+ * earlier, allowed on `osFamily`, holding exactly one variant of each
+ * exclusive group and, where the schema version requires it, exactly one
+ * outcome flag per provider.
  */
-function parseFlags(value: unknown, osFamily: OsFamily): StateFlag[] {
+function parseFlags(value: unknown, osFamily: OsFamily, schemaVersion: SchemaVersion): StateFlag[] {
   check(Array.isArray(value) && value.length >= 1 && value.length <= MAX_FLAGS)
   const flags = value.map((flag) => oneOf(flag, STATE_FLAGS))
   check(new Set(flags).size === flags.length)
   check(flags.every((flag) => flagAllowedOn(flag, osFamily)))
+  // A batch cannot carry a flag its own schema version has not introduced.
+  check(flags.every((flag) => flagSince(flag) <= schemaVersion))
   // A complete set carries exactly one variant of each exclusive group.
   for (const group of Object.values(FLAG_GROUPS) as FlagGroup[]) {
     if (group.kind !== 'exclusive') continue
     check(flags.filter((flag) => group.flags.includes(flag)).length === 1)
+  }
+  // And exactly one outcome per provider, from the schema that names reasons.
+  for (const outcome of providerOutcomeFlags(osFamily, schemaVersion)) {
+    check(flags.filter((flag) => outcome.includes(flag)).length === 1)
   }
   return flags
 }
@@ -187,12 +199,14 @@ function parseCounters(value: unknown): Counter[] {
 /** The whole batch, strictly shaped, with `cohortMonth` between `goLiveMonth` and `installation.month`. */
 function parseBatch(value: unknown, goLiveMonth: string): Batch {
   const raw = exactObject(value, TOP_LEVEL_KEYS)
-  check(raw.schemaVersion === SCHEMA_VERSION)
-  check(raw.consentVersion === CONSENT_VERSION)
+  const schemaVersion = SCHEMA_VERSIONS.find((version) => version === raw.schemaVersion)
+  check(schemaVersion !== undefined)
+  // Only the published schema and consent pairs are valid.
+  check(raw.consentVersion === CONSENT_VERSION_OF_SCHEMA[schemaVersion])
   const osFamily = oneOf(raw.osFamily, OS_FAMILIES)
   const batch: Batch = {
-    schemaVersion: SCHEMA_VERSION,
-    consentVersion: CONSENT_VERSION,
+    schemaVersion,
+    consentVersion: CONSENT_VERSION_OF_SCHEMA[schemaVersion],
     batchId: matching(raw.batchId, BATCH_ID),
     appVersion: appVersion(raw.appVersion),
     osFamily,
@@ -203,7 +217,7 @@ function parseBatch(value: unknown, goLiveMonth: string): Batch {
   // YYYY-MM strings compare in calendar order.
   check(batch.cohortMonth >= goLiveMonth)
   check(batch.cohortMonth <= batch.installation.month)
-  if (Object.hasOwn(raw, 'flags')) batch.flags = parseFlags(raw.flags, osFamily)
+  if (Object.hasOwn(raw, 'flags')) batch.flags = parseFlags(raw.flags, osFamily, schemaVersion)
   if (Object.hasOwn(raw, 'counters')) batch.counters = parseCounters(raw.counters)
   return batch
 }
@@ -214,7 +228,7 @@ function withinDayWindow(day: string, today: string): boolean {
 }
 
 /**
- * Validates a parsed request body against contract v1. Shape errors are
+ * Validates a parsed request body against the contract version it names. Shape errors are
  * `invalid`; a well-formed batch whose `installation.day` or counter `day` is
  * more than {@link DAY_WINDOW_DAYS} from `today` is `outside_day_window`.
  * A `cohortMonth` before `goLiveMonth` (see src/config.ts) is `invalid`.

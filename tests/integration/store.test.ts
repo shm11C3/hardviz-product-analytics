@@ -119,11 +119,33 @@ describe('ingestBatch', () => {
     await ingestBatch(env.DB, validBatch({ flags: ['navigation.grouped'] }), TODAY)
 
     expect(await rows('SELECT * FROM flag_census')).toEqual([
-      { day: TODAY, os_family: 'windows', batches: 2 },
+      { day: TODAY, os_family: 'windows', schema_version: 1, batches: 2 },
     ])
     expect(await rows('SELECT name, total FROM flag_totals ORDER BY name')).toEqual([
       { name: 'navigation.grouped', total: 2 },
       { name: 'view.performance.panels', total: 1 },
+    ])
+  })
+
+  it('keeps schema 1 and schema 2 batches of one day and OS family in separate rows', async () => {
+    const flags: Batch['flags'] = ['navigation.grouped', 'provider_available.superio']
+    await ingestBatch(env.DB, validBatch({ flags }), TODAY)
+    await ingestBatch(env.DB, validBatch({ flags }), TODAY)
+    await ingestBatch(env.DB, validBatch({ schemaVersion: 2, consentVersion: 2, flags }), TODAY)
+
+    expect(await rows('SELECT schema_version, batches FROM flag_census ORDER BY 1')).toEqual([
+      { schema_version: 1, batches: 2 },
+      { schema_version: 2, batches: 1 },
+    ])
+    expect(
+      await rows(
+        'SELECT name, schema_version, total FROM flag_totals ORDER BY name, schema_version',
+      ),
+    ).toEqual([
+      { name: 'navigation.grouped', schema_version: 1, total: 2 },
+      { name: 'navigation.grouped', schema_version: 2, total: 1 },
+      { name: 'provider_available.superio', schema_version: 1, total: 2 },
+      { name: 'provider_available.superio', schema_version: 2, total: 1 },
     ])
   })
 

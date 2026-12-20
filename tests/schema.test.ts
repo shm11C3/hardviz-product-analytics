@@ -43,7 +43,7 @@ const TOKEN = 'a'.repeat(32)
 describe('D1 schema', () => {
   // The pin is the review point for every stored value: a new table or column
   // fails here until the test, and the README's storage table, are updated.
-  it('stores exactly the contract v1 tables and columns', async () => {
+  it('stores exactly the contract tables and columns', async () => {
     expect(await columnsByTable()).toEqual({
       active_installations: [
         'period_kind',
@@ -56,8 +56,8 @@ describe('D1 schema', () => {
       ],
       batch_ids: ['batch_id', 'received_day'],
       event_counters: ['day', 'name', 'os_family', 'total'],
-      flag_census: ['day', 'os_family', 'batches'],
-      flag_totals: ['day', 'name', 'os_family', 'total'],
+      flag_census: ['day', 'os_family', 'schema_version', 'batches'],
+      flag_totals: ['day', 'name', 'os_family', 'schema_version', 'total'],
       installation_tokens: ['period_kind', 'period', 'token'],
       quality_counters: ['day', 'counter', 'value'],
       suspect_periods: ['period_kind', 'period', 'reason', 'marked_on'],
@@ -81,6 +81,10 @@ describe('D1 schema', () => {
       expect(tables[table]).not.toContain('cohort_month')
       expect(tables[table]).not.toContain('app_version')
     }
+    // The schema version is the only added key: a version is a count's own
+    // dimension, not something that ties one installation's flags together.
+    expect(tables.flag_totals).toContain('schema_version')
+    expect(tables.flag_census).toContain('schema_version')
     // A flag total is one name per row, so no row can hold two flags.
     expect(tables.flag_totals?.filter((column) => column === 'name')).toHaveLength(1)
   })

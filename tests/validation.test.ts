@@ -5,6 +5,7 @@ import { MAX_BODY_BYTES, MAX_COUNTER_COUNT, PRODUCT_EVENTS } from '../src/contra
 import {
   allowAll,
   batch,
+  batchV2,
   COMPLETE_FLAGS,
   postBatch,
   postRaw,
@@ -226,6 +227,46 @@ describe('POST /v1/batches validation', () => {
     await expectAccepted(batch({ osFamily: 'windows', flags }))
     await expectRejected(batch({ osFamily: 'linux', flags }))
     await expectRejected(batch({ osFamily: 'macos', flags }))
+  })
+
+  it('accepts a schema 1 batch unchanged and a schema 2 batch with its own consent version', async () => {
+    await expectAccepted(batch({ flags: COMPLETE_FLAGS }))
+    await expectAccepted(batchV2())
+  })
+
+  it('rejects a schema version paired with another version’s consent version', async () => {
+    await expectRejected(batch({ schemaVersion: 1, consentVersion: 2 }))
+    await expectRejected(batchV2({ consentVersion: 1 }))
+    await expectRejected(batch({ schemaVersion: 3, consentVersion: 3 }))
+  })
+
+  it('rejects a schema 1 batch that carries a provider_not_answered flag', async () => {
+    await expectRejected(
+      batch({ flags: [...COMPLETE_FLAGS, 'provider_not_answered.superio.no_chip'] }),
+    )
+  })
+
+  it('rejects a schema 2 Windows set with zero or two outcomes for a provider', async () => {
+    const cpu = 'provider_available.pawnio_cpu'
+    const superio = 'provider_not_answered.superio.no_chip'
+    await expectAccepted(batchV2({ flags: [...COMPLETE_FLAGS, cpu, superio] }))
+    await expectRejected(batchV2({ flags: [...COMPLETE_FLAGS, cpu] }))
+    await expectRejected(batchV2({ flags: [...COMPLETE_FLAGS, superio] }))
+    await expectRejected(
+      batchV2({
+        flags: [...COMPLETE_FLAGS, cpu, 'provider_not_answered.pawnio_cpu.access_failed', superio],
+      }),
+    )
+    await expectRejected(
+      batchV2({ flags: [...COMPLETE_FLAGS, cpu, superio, 'provider_available.superio'] }),
+    )
+  })
+
+  it('rejects provider_not_answered flags from macOS and Linux', async () => {
+    const flags = [...COMPLETE_FLAGS, 'provider_not_answered.superio.no_chip']
+    await expectRejected(batchV2({ osFamily: 'macos', flags }))
+    await expectRejected(batchV2({ osFamily: 'linux', flags }))
+    await expectAccepted(batchV2({ osFamily: 'macos', flags: COMPLETE_FLAGS }))
   })
 
   it('answers 429 without reading the body when the edge limit is reached', async () => {

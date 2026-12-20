@@ -3,13 +3,19 @@ import { describe, expect, it } from 'vitest'
 import firstBatchOfMonth from '../examples/v1/first-batch-of-month.json'
 import flagsAcrossMidnight from '../examples/v1/flags-across-midnight.json'
 import heartbeat from '../examples/v1/heartbeat.json'
-import schema from '../schema/batch.v1.schema.json'
+import macosNoProviderFlags from '../examples/v2/macos-no-provider-flags.json'
+import windowsSuperioNotAnswered from '../examples/v2/windows-superio-not-answered.json'
+import schemaV1 from '../schema/batch.v1.schema.json'
+import schemaV2 from '../schema/batch.v2.schema.json'
 import {
   APP_VERSION_PATTERN,
   BATCH_ID_PATTERN,
+  CONSENT_VERSION_OF_SCHEMA,
   CPU_ARCHES,
   DAY_PATTERN,
   FLAG_GROUPS,
+  flagAllowedOn,
+  flagSince,
   MAX_BODY_BYTES,
   MAX_COUNTER_COUNT,
   MAX_COUNTERS,
@@ -17,6 +23,7 @@ import {
   MONTH_PATTERN,
   OS_FAMILIES,
   PRODUCT_EVENTS,
+  providerOutcomeFlags,
   STATE_FLAGS,
   TOKEN_PATTERN,
 } from '../src/contract'
@@ -24,12 +31,14 @@ import { validateBatch } from '../src/ingest/validate'
 import { postBatch } from './helpers'
 
 const examples = {
-  'first-batch-of-month': { body: firstBatchOfMonth, today: '2026-12-04' },
-  heartbeat: { body: heartbeat, today: '2026-12-04' },
-  'flags-across-midnight': { body: flagsAcrossMidnight, today: '2026-12-05' },
+  'v1/first-batch-of-month': { body: firstBatchOfMonth, today: '2026-12-04' },
+  'v1/heartbeat': { body: heartbeat, today: '2026-12-04' },
+  'v1/flags-across-midnight': { body: flagsAcrossMidnight, today: '2026-12-05' },
+  'v2/windows-superio-not-answered': { body: windowsSuperioNotAnswered, today: '2026-12-10' },
+  'v2/macos-no-provider-flags': { body: macosNoProviderFlags, today: '2026-12-10' },
 }
 
-describe('contract v1 examples', () => {
+describe('contract examples', () => {
   for (const [name, { body, today }] of Object.entries(examples)) {
     it(`accepts ${name}`, async () => {
       expect(validateBatch(body, today, env.GO_LIVE_MONTH)).toMatchObject({ ok: true })
@@ -44,16 +53,43 @@ describe('contract v1 examples', () => {
   })
 })
 
-// The JSON Schema is published for the client and for readers; the Worker
+interface OsRule {
+  if: { properties: { osFamily: unknown } }
+  then: { properties: { flags: { items: { not: { enum: string[] } } } } }
+}
+
+interface OutcomeRule {
+  if: { properties: { osFamily: unknown } }
+  then: {
+    properties: {
+      flags: { contains: { enum: string[] }; minContains: number; maxContains: number }
+    }
+  }
+}
+
+/** The flags a batch of `version` may carry: those introduced by it or earlier. */
+const flagsOf = (version: number) => STATE_FLAGS.filter((flag) => flagSince(flag) <= version)
+
+// The JSON Schemas are published for the client and for readers; the Worker
 // validates with src/contract.ts. This keeps their lists and limits equal.
-describe('published JSON Schema', () => {
+describe.each([
+  [1, schemaV1],
+  [2, schemaV2],
+] as const)('published JSON Schema, contract v%i', (version, schema) => {
   const { properties, $defs } = schema
   const counterItems = properties.counters.items
+
+  it('pairs the schema version with its consent version', () => {
+    expect(properties.schemaVersion).toEqual({ const: version })
+    expect(properties.consentVersion).toEqual({
+      const: CONSENT_VERSION_OF_SCHEMA[version],
+    })
+  })
 
   it('lists the same enums', () => {
     expect(properties.osFamily.enum).toEqual(OS_FAMILIES)
     expect(properties.cpuArch.enum).toEqual(CPU_ARCHES)
-    expect(properties.flags.items.enum).toEqual(STATE_FLAGS)
+    expect(properties.flags.items.enum).toEqual(flagsOf(version))
     expect(counterItems.properties.name.enum).toEqual(PRODUCT_EVENTS)
   })
 
@@ -85,10 +121,29 @@ describe('published JSON Schema', () => {
   })
 
   it('restricts the same flags to Windows', () => {
-    const [osRule] = schema.allOf
+    const [osRule] = schema.allOf as unknown as OsRule[]
+    const windowsOnly = flagsOf(version).filter((flag) => !flagAllowedOn(flag, 'macos'))
     expect(osRule?.if.properties.osFamily).toEqual({ not: { const: 'windows' } })
-    expect(osRule?.then.properties.flags.items.not.enum).toEqual(
-      FLAG_GROUPS.provider_available.flags,
+    expect(osRule?.then.properties.flags.items.not.enum).toEqual(windowsOnly)
+  })
+})
+
+describe('published JSON Schema, contract v2 provider outcome', () => {
+  it('requires, on Windows, exactly one outcome flag per provider, as the Worker does', () => {
+    const [, ...outcomeRules] = schemaV2.allOf as unknown as OutcomeRule[]
+    expect(outcomeRules.map((rule) => rule.then.properties.flags.contains.enum)).toEqual(
+      providerOutcomeFlags('windows', 2),
     )
+    for (const rule of outcomeRules) {
+      expect(rule.if.properties.osFamily).toEqual({ const: 'windows' })
+      expect([
+        rule.then.properties.flags.minContains,
+        rule.then.properties.flags.maxContains,
+      ]).toEqual([1, 1])
+    }
+  })
+
+  it('leaves schema 1 without an outcome rule, so a Windows set may omit provider_available', () => {
+    expect(schemaV1.allOf).toHaveLength(1)
   })
 })
