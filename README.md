@@ -105,8 +105,9 @@ Each response is added to that day's quality counters by outcome.
 Two schema versions are published, and each pairs with one consent version:
 schema 1 with consent 1, schema 2 with consent 2. Any other pair is `invalid`.
 A batch is validated against its own version. Schema 1 batches are accepted
-exactly as before, and a schema 1 batch that carries a flag introduced by
-schema 2 is `invalid`. From schema 2, a Windows `flags` array holds, for each
+exactly as before, and a schema 1 batch that carries a flag or a Product Event
+introduced by schema 2 (`provider_not_answered.*`,
+`capability.insight_opened.workload`) is `invalid`. From schema 2, a Windows `flags` array holds, for each
 provider (`pawnio_cpu`, `superio`), exactly one flag among
 `provider_available.<provider>` and `provider_not_answered.<provider>.*`: none
 or two is `invalid`. A schema 1 Windows set may still leave `provider_available`

@@ -172,7 +172,8 @@
               "capability.insight_opened.gpu",
               "capability.insight_opened.process",
               "capability.insight_opened.snapshot",
-              "capability.insight_opened.storage"
+              "capability.insight_opened.storage",
+              "capability.insight_opened.workload"
             ]
           },
           "count": {

@@ -16,8 +16,8 @@ import {
   MISREPORTED_APP_VERSIONS,
   OS_FAMILIES,
   type OsFamily,
-  PRODUCT_EVENTS,
   type ProductEvent,
+  productEventsOf,
   providerOutcomeFlags,
   SCHEMA_VERSIONS,
   type SchemaVersion,
@@ -179,16 +179,20 @@ function parseFlags(value: unknown, osFamily: OsFamily, schemaVersion: SchemaVer
   return flags
 }
 
-/** Counters within the published limits, each `(day, name)` at most once. */
-function parseCounters(value: unknown): Counter[] {
+/**
+ * Counters within the published limits, each `(day, name)` at most once and
+ * each name introduced by `schemaVersion` or earlier.
+ */
+function parseCounters(value: unknown, schemaVersion: SchemaVersion): Counter[] {
   check(Array.isArray(value) && value.length <= MAX_COUNTERS)
+  const allowed = productEventsOf(schemaVersion)
   const counters = value.map((item): Counter => {
     const raw = exactObject(item, COUNTER_KEYS)
     const count = raw.count
     check(
       Number.isInteger(count) && (count as number) >= 1 && (count as number) <= MAX_COUNTER_COUNT,
     )
-    return { day: day(raw.day), name: oneOf(raw.name, PRODUCT_EVENTS), count: count as number }
+    return { day: day(raw.day), name: oneOf(raw.name, allowed), count: count as number }
   })
   // The client keys counters by (day, name); a repeat would bypass the count maximum.
   const keys = new Set(counters.map((counter) => `${counter.day} ${counter.name}`))
@@ -218,7 +222,7 @@ function parseBatch(value: unknown, goLiveMonth: string): Batch {
   check(batch.cohortMonth >= goLiveMonth)
   check(batch.cohortMonth <= batch.installation.month)
   if (Object.hasOwn(raw, 'flags')) batch.flags = parseFlags(raw.flags, osFamily, schemaVersion)
-  if (Object.hasOwn(raw, 'counters')) batch.counters = parseCounters(raw.counters)
+  if (Object.hasOwn(raw, 'counters')) batch.counters = parseCounters(raw.counters, schemaVersion)
   return batch
 }
 

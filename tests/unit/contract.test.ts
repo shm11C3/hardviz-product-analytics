@@ -9,6 +9,8 @@ import {
   flagSince,
   MONTH_PATTERN,
   OS_FAMILIES,
+  PRODUCT_EVENTS,
+  productEventsOf,
   providerOf,
   providerOutcomeFlags,
   SCHEMA_VERSIONS,
@@ -64,6 +66,15 @@ describe('flagSince', () => {
     for (const flag of STATE_FLAGS) {
       expect(flagSince(flag)).toBe(flag.startsWith('provider_not_answered.') ? 2 : 1)
     }
+  })
+})
+
+describe('productEventsOf', () => {
+  it('gives schema 2 every event and schema 1 all but the Workload Periods tab', () => {
+    expect(productEventsOf(2)).toEqual(PRODUCT_EVENTS)
+    expect(productEventsOf(1)).toEqual(
+      PRODUCT_EVENTS.filter((name) => name !== 'capability.insight_opened.workload'),
+    )
   })
 })
 

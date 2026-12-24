@@ -22,7 +22,7 @@ import {
   MAX_FLAGS,
   MONTH_PATTERN,
   OS_FAMILIES,
-  PRODUCT_EVENTS,
+  productEventsOf,
   providerOutcomeFlags,
   STATE_FLAGS,
   TOKEN_PATTERN,
@@ -90,7 +90,7 @@ describe.each([
     expect(properties.osFamily.enum).toEqual(OS_FAMILIES)
     expect(properties.cpuArch.enum).toEqual(CPU_ARCHES)
     expect(properties.flags.items.enum).toEqual(flagsOf(version))
-    expect(counterItems.properties.name.enum).toEqual(PRODUCT_EVENTS)
+    expect(counterItems.properties.name.enum).toEqual(productEventsOf(version))
   })
 
   it('states the same limits and patterns', () => {

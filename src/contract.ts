@@ -45,8 +45,19 @@ export const PRODUCT_EVENTS = [
   'capability.insight_opened.process',
   'capability.insight_opened.snapshot',
   'capability.insight_opened.storage',
+  'capability.insight_opened.workload',
 ] as const
 export type ProductEvent = (typeof PRODUCT_EVENTS)[number]
+
+/** Product Events added after schema version 1, with the version that added each. */
+const PRODUCT_EVENT_SINCE: Partial<Record<ProductEvent, SchemaVersion>> = {
+  'capability.insight_opened.workload': 2,
+}
+
+/** The Product Events a batch of `schemaVersion` may count: those introduced by it or earlier. */
+export function productEventsOf(schemaVersion: SchemaVersion): ProductEvent[] {
+  return PRODUCT_EVENTS.filter((name) => (PRODUCT_EVENT_SINCE[name] ?? 1) <= schemaVersion)
+}
 
 /**
  * How a group's flags relate inside one complete flag set:

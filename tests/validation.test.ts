@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
-import { MAX_BODY_BYTES, MAX_COUNTER_COUNT, PRODUCT_EVENTS } from '../src/contract'
+import { MAX_BODY_BYTES, MAX_COUNTER_COUNT, productEventsOf } from '../src/contract'
 import {
   allowAll,
   batch,
@@ -127,9 +127,21 @@ describe('POST /v1/batches validation', () => {
     expect(await streamed.json()).toEqual({ error: 'too_large' })
   })
 
-  it('accepts every published Product Event, including capability.insight_opened.storage', async () => {
-    expect(PRODUCT_EVENTS).toContain('capability.insight_opened.storage')
-    await expectAccepted(batch({ counters: PRODUCT_EVENTS.map((name) => counter(name, 1)) }))
+  it('accepts every Product Event published for the schema version', async () => {
+    expect(productEventsOf(1)).toContain('capability.insight_opened.storage')
+    await expectAccepted(batch({ counters: productEventsOf(1).map((name) => counter(name, 1)) }))
+    await expectAccepted(batchV2({ counters: productEventsOf(2).map((name) => counter(name, 1)) }))
+  })
+
+  it('accepts and stores capability.insight_opened.workload from schema 2 only', async () => {
+    const counters = [counter('capability.insight_opened.workload', 2)]
+    await expectRejected(batch({ counters }))
+    expect(await rows('SELECT * FROM event_counters')).toEqual([])
+
+    await expectAccepted(batchV2({ counters }))
+    expect(await rows('SELECT name, os_family, total FROM event_counters')).toEqual([
+      { name: 'capability.insight_opened.workload', os_family: 'windows', total: 2 },
+    ])
   })
 
   it('caps counters and flags at 64 entries', async () => {

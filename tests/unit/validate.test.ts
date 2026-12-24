@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_COUNTER_COUNT, PRODUCT_EVENTS } from '../../src/contract'
+import { MAX_COUNTER_COUNT, productEventsOf } from '../../src/contract'
 import { addDays } from '../../src/date'
 import { validateBatch } from '../../src/ingest/validate'
 
@@ -385,7 +385,7 @@ describe('validateBatch', () => {
 
     it('accepts 64 counters and refuses 65', () => {
       const all = [-2, -1, 0, 1, 2].flatMap((offset) =>
-        PRODUCT_EVENTS.map((name) => counter({ day: addDays(TODAY, offset), name })),
+        productEventsOf(1).map((name) => counter({ day: addDays(TODAY, offset), name })),
       )
       expect(validate(valid({ counters: all.slice(0, 64) })).ok).toBe(true)
       expect(validate(valid({ counters: all.slice(0, 65) }))).toEqual(INVALID)
@@ -405,6 +405,15 @@ describe('validateBatch', () => {
         INVALID,
       )
       expect(validate(valid({ counters: [counter({ day: '2026-12-32' })] }))).toEqual(INVALID)
+    })
+
+    it('accepts the Workload Periods tab event in schema 2 and refuses it in schema 1', () => {
+      const counters = [counter({ name: 'capability.insight_opened.workload' })]
+      expect(validate(valid({ counters }))).toEqual(INVALID)
+      expect(validate(valid({ schemaVersion: 2, consentVersion: 2, counters }))).toMatchObject({
+        ok: true,
+        batch: { counters },
+      })
     })
 
     it('refuses a (day, name) pair twice but not a pair that differs in either', () => {

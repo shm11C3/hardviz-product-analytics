@@ -31,6 +31,16 @@
       "day": "2026-12-10",
       "name": "screen_view.system_specifications",
       "count": 1
+    },
+    {
+      "day": "2026-12-10",
+      "name": "screen_view.insights",
+      "count": 1
+    },
+    {
+      "day": "2026-12-10",
+      "name": "capability.insight_opened.workload",
+      "count": 1
     }
   ]
 }
