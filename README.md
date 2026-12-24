@@ -23,10 +23,11 @@ disagree, the contract wins and this README is the bug.
 
 Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
 HardwareVisualizer 1.13.0, released on 2026-12-06, is the first version that
-sends analytics. It reports `appVersion` as `1.0.0` whatever its real version;
-1.13.1, released on 2026-12-07, sends the real version. The service stores
-`1.0.0` as `1.13.0`, and the counts stored as `1.0.0` before that were
-relabeled; see [Corrections](#corrections).
+sends analytics. It sends nothing unless the user turns Product Analytics on.
+It reports `appVersion` as `1.0.0` whatever its real version; 1.13.1, released
+on 2026-12-07, sends the real version. The service stores `1.0.0` as `1.13.0`,
+and the counts stored as `1.0.0` before that were relabeled; see
+[Corrections](#corrections).
 
 ## What the service stores
 
