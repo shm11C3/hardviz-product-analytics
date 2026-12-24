@@ -118,9 +118,17 @@ export const BATCH_ID_PATTERN =
   '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
 /** A day or month token: the first 32 lowercase hex digits of an HMAC-SHA256. */
 export const TOKEN_PATTERN = '^[0-9a-f]{32}$'
-/** `CARGO_PKG_VERSION` of a release: plain MAJOR.MINOR.PATCH, as the project publishes no pre-releases. */
+/** The release version the app reports: plain MAJOR.MINOR.PATCH, as the project publishes no pre-releases. */
 export const APP_VERSION_PATTERN =
   '^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$'
+/**
+ * App versions a release sent in place of its own, mapped to that release.
+ * HardwareVisualizer 1.13.0 sent `CARGO_PKG_VERSION`, which its release build
+ * leaves at `1.0.0`; 1.13.1 sends the release version. No release before
+ * 1.13.0 sends analytics, so every `1.0.0` comes from 1.13.0. Rows stored
+ * before this mapping were relabeled by migrations/0003.
+ */
+export const MISREPORTED_APP_VERSIONS: Readonly<Record<string, string>> = { '1.0.0': '1.13.0' }
 /** Shape of a UTC day; the value must also be a real calendar date. */
 export const DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 /** Shape of a UTC month; the month must also be 01 to 12. */

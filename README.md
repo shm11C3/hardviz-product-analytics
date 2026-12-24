@@ -22,8 +22,12 @@ disagree, the contract wins and this README is the bug.
 ## Status
 
 Deployed from `main` to `analytics.hardviz.com` (see [Deployment](#deployment)).
-HardwareVisualizer v1.13.0, released on 2026-12-06, is the first version that
-offers the opt-in. It sends nothing unless the user turns Product Analytics on.
+HardwareVisualizer 1.13.0, released on 2026-12-06, is the first version that
+sends analytics. It sends nothing unless the user turns Product Analytics on.
+It reports `appVersion` as `1.0.0` whatever its real version; 1.13.1, released
+on 2026-12-07, sends the real version. The service stores `1.0.0` as `1.13.0`,
+and the counts stored as `1.0.0` before that were relabeled; see
+[Corrections](#corrections).
 
 ## What the service stores
 
@@ -157,6 +161,42 @@ npx wrangler d1 execute hardviz-product-analytics --remote --command \
 ```
 
 `period_kind` is `day` or `month`; `period` is `YYYY-MM-DD` or `YYYY-MM`.
+
+## Corrections
+
+Stored rows have been rewritten once, as a reviewed exception to the rule
+above. This section is the record of it.
+
+**App version `1.0.0`, 2026-12 (from day 2026-12-06).** HardwareVisualizer
+1.13.0 sent `appVersion` `1.0.0`: its `CARGO_PKG_VERSION`, which the release
+build does not update. 1.13.1 sends the release version, and no release before
+1.13.0 sends analytics, so every `1.0.0` is 1.13.0.
+[`migrations/0003`](migrations/0003_relabel_app_version_1_0_0.sql) relabels the
+stored `1.0.0` Active Installation rows as `1.13.0`, and ingest maps `1.0.0` to
+`1.13.0` (`MISREPORTED_APP_VERSIONS` in [`src/contract.ts`](src/contract.ts)).
+No count changed, and the other tables hold no app version. The 2026-12
+suspect mark, recorded for this label alone, was removed by the same migration.
+
+The deploy applies the migration before the new code runs, so a batch the old
+code accepts in between is stored as `1.0.0`. After the deploy, look for such
+rows:
+
+```bash
+npx wrangler d1 execute hardviz-product-analytics --remote --command \
+  "SELECT * FROM active_installations WHERE app_version = '1.0.0'"
+```
+
+If any is left, run the migration file again as one request:
+
+```bash
+npx wrangler d1 execute hardviz-product-analytics --remote \
+  --file migrations/0003_relabel_app_version_1_0_0.sql
+```
+
+Never run its `INSERT` and `DELETE` as separate commands: if the `DELETE` then
+failed, running the `INSERT` again would add the same rows twice. If the
+command fails, run the query above, and compare the `1.13.0` rows with those
+before the run, before trying again.
 
 ## Development
 
