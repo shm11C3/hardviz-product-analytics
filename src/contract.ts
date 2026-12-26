@@ -1,13 +1,26 @@
 /**
- * Contract v1, as published in HardwareVisualizer's
+ * Contract versions 1 and 2, as published in HardwareVisualizer's
  * `docs/user/product-analytics.md` and `docs/design/product-analytics.md`.
  * Every list here is an allowlist: a value that is not listed is rejected.
- * `schema/batch.v1.schema.json` publishes the same lists and limits, and a
- * test keeps the two equal.
+ * `schema/batch.v<N>.schema.json` publishes the lists and limits of schema
+ * version N, and a test keeps them equal to this file.
  */
 
-export const SCHEMA_VERSION = 1
-export const CONSENT_VERSION = 1
+/** Every schema version a supported release still sends. */
+export const SCHEMA_VERSIONS = [1, 2] as const
+export type SchemaVersion = (typeof SCHEMA_VERSIONS)[number]
+
+/**
+ * The consent version each schema version pairs with. The two move
+ * separately in the design, but only these pairs are published: a batch with
+ * any other pair is invalid. Schema 2 pairs with consent 2, which brought the
+ * Data Category wording.
+ */
+export const CONSENT_VERSION_OF_SCHEMA = { 1: 1, 2: 2 } as const satisfies Record<
+  SchemaVersion,
+  number
+>
+export type ConsentVersion = (typeof CONSENT_VERSION_OF_SCHEMA)[SchemaVersion]
 
 export const OS_FAMILIES = ['windows', 'macos', 'linux'] as const
 export type OsFamily = (typeof OS_FAMILIES)[number]
@@ -32,20 +45,43 @@ export const PRODUCT_EVENTS = [
   'capability.insight_opened.process',
   'capability.insight_opened.snapshot',
   'capability.insight_opened.storage',
+  'capability.insight_opened.workload',
 ] as const
 export type ProductEvent = (typeof PRODUCT_EVENTS)[number]
+
+/** Product Events added after schema version 1, with the version that added each. */
+const PRODUCT_EVENT_SINCE: Partial<Record<ProductEvent, SchemaVersion>> = {
+  'capability.insight_opened.workload': 2,
+}
+
+/** The Product Events a batch of `schemaVersion` may count: those introduced by it or earlier. */
+export function productEventsOf(schemaVersion: SchemaVersion): ProductEvent[] {
+  return PRODUCT_EVENTS.filter((name) => (PRODUCT_EVENT_SINCE[name] ?? 1) <= schemaVersion)
+}
 
 /**
  * How a group's flags relate inside one complete flag set:
  * - `independent`: any subset may be present;
  * - `exclusive`: exactly one variant is present;
- * - `multiValued`: any subset may be present, one per detected vendor.
+ * - `multiValued`: any subset may be present, one per detected vendor;
+ * - `reason`: the not-answered reasons of one provider. Alone, any subset may
+ *   be present; the provider outcome rule (see {@link providerOutcomeFlags})
+ *   makes exactly one flag of the provider's outcome present, and a rate
+ *   breakdown reads the group like an exclusive one.
  */
-export type FlagGroupKind = 'independent' | 'exclusive' | 'multiValued'
+export type FlagGroupKind = 'independent' | 'exclusive' | 'multiValued' | 'reason'
 
 export interface FlagGroup {
   readonly kind: FlagGroupKind
   readonly flags: readonly string[]
+  /** The schema version that introduced the group's flags. */
+  readonly since: SchemaVersion
+  /** Flags added to the group after `since`, with the version that added each. */
+  readonly sinceByFlag?: Readonly<Record<string, SchemaVersion>>
+  /** The provider every flag of a `reason` group reports on. */
+  readonly provider?: string
+  /** The provider each flag reports on, for a group that mixes providers. */
+  readonly providerByFlag?: Readonly<Record<string, string>>
   /** OS families on which the group is sampled; every family when absent. */
   readonly osFamilies?: readonly OsFamily[]
 }
@@ -53,6 +89,7 @@ export interface FlagGroup {
 export const FLAG_GROUPS = {
   feature_on: {
     kind: 'independent',
+    since: 1,
     flags: [
       'feature_on.hardware_archive',
       'feature_on.storage_health',
@@ -66,14 +103,17 @@ export const FLAG_GROUPS = {
   },
   navigation: {
     kind: 'exclusive',
+    since: 1,
     flags: ['navigation.grouped', 'navigation.classic'],
   },
   'view.performance': {
     kind: 'exclusive',
+    since: 1,
     flags: ['view.performance.panels', 'view.performance.compact', 'view.performance.monitor'],
   },
   'hardware.cpu_vendor': {
     kind: 'exclusive',
+    since: 1,
     flags: [
       'hardware.cpu_vendor.intel',
       'hardware.cpu_vendor.amd',
@@ -83,6 +123,7 @@ export const FLAG_GROUPS = {
   },
   'hardware.gpu_vendor': {
     kind: 'multiValued',
+    since: 1,
     flags: [
       'hardware.gpu_vendor.nvidia',
       'hardware.gpu_vendor.amd',
@@ -93,7 +134,39 @@ export const FLAG_GROUPS = {
   },
   provider_available: {
     kind: 'independent',
+    since: 1,
     flags: ['provider_available.pawnio_cpu', 'provider_available.superio'],
+    providerByFlag: {
+      'provider_available.pawnio_cpu': 'pawnio_cpu',
+      'provider_available.superio': 'superio',
+    },
+    osFamilies: ['windows'],
+  },
+  'provider_not_answered.pawnio_cpu': {
+    kind: 'reason',
+    since: 2,
+    provider: 'pawnio_cpu',
+    flags: [
+      'provider_not_answered.pawnio_cpu.service_unavailable',
+      'provider_not_answered.pawnio_cpu.pawnio_unavailable',
+      'provider_not_answered.pawnio_cpu.unsupported_cpu',
+      'provider_not_answered.pawnio_cpu.access_failed',
+    ],
+    osFamilies: ['windows'],
+  },
+  'provider_not_answered.superio': {
+    kind: 'reason',
+    since: 2,
+    provider: 'superio',
+    flags: [
+      'provider_not_answered.superio.service_unavailable',
+      'provider_not_answered.superio.pawnio_unavailable',
+      'provider_not_answered.superio.no_chip',
+      'provider_not_answered.superio.unrecognized_nuvoton_lineage',
+      'provider_not_answered.superio.unrecognized_ite',
+      'provider_not_answered.superio.refused',
+      'provider_not_answered.superio.access_failed',
+    ],
     osFamilies: ['windows'],
   },
 } as const satisfies Record<string, FlagGroup>
@@ -105,12 +178,56 @@ export const STATE_FLAGS: readonly StateFlag[] = Object.values(FLAG_GROUPS).flat
   (group) => group.flags,
 )
 
+const GROUPS: readonly FlagGroup[] = Object.values(FLAG_GROUPS)
+
+function groupOf(flag: string): FlagGroup | undefined {
+  return GROUPS.find((candidate) => candidate.flags.includes(flag))
+}
+
 /** Whether a flag can appear in a batch from `osFamily`. */
 export function flagAllowedOn(flag: StateFlag, osFamily: OsFamily): boolean {
-  const group = Object.values(FLAG_GROUPS).find((candidate) =>
-    (candidate.flags as readonly string[]).includes(flag),
-  ) as FlagGroup | undefined
+  const group = groupOf(flag)
   return group?.osFamilies === undefined || group.osFamilies.includes(osFamily)
+}
+
+/** The schema version that introduced `flag`; 1 for a flag outside every group. */
+export function flagSince(flag: string): SchemaVersion {
+  const group = groupOf(flag)
+  return group?.sinceByFlag?.[flag] ?? group?.since ?? 1
+}
+
+/** The provider `flag` reports on, or undefined for a flag that reports on none. */
+export function providerOf(flag: string): string | undefined {
+  const group = groupOf(flag)
+  return group?.provider ?? group?.providerByFlag?.[flag]
+}
+
+/**
+ * For each provider whose outcome a complete flag set from `osFamily` must
+ * state under `schemaVersion`, the flags of which exactly one must be present:
+ * `provider_available.<p>` and `provider_not_answered.<p>.*`. A provider is
+ * required from the schema version that introduced its first reason flag, so
+ * a schema 1 set may leave `provider_available` out, as before.
+ */
+export function providerOutcomeFlags(
+  osFamily: OsFamily,
+  schemaVersion: SchemaVersion,
+): (readonly string[])[] {
+  const providers = new Set<string>()
+  for (const group of GROUPS) {
+    if (group.kind === 'reason' && group.provider !== undefined) providers.add(group.provider)
+  }
+  const outcomes: (readonly string[])[] = []
+  for (const provider of providers) {
+    const flags = STATE_FLAGS.filter(
+      (flag) => providerOf(flag) === provider && flagAllowedOn(flag, osFamily),
+    )
+    const reasonSince = Math.min(
+      ...flags.filter((flag) => groupOf(flag)?.kind === 'reason').map(flagSince),
+    )
+    if (flags.length > 0 && schemaVersion >= reasonSince) outcomes.push(flags)
+  }
+  return outcomes
 }
 
 /** A random UUID v4 in lowercase. */
@@ -145,6 +262,7 @@ export const DAY_WINDOW_DAYS = 2
 /**
  * UTC months in which a new contract version shipped. Installations pause
  * until they renew consent, so those months are labeled in the retention
- * table. Contract v1 is the only version so far.
+ * table. Consent version 2 is the first change; its month is added here when
+ * the release that sends it ships.
  */
 export const CONTRACT_VERSION_CHANGE_MONTHS: readonly string[] = []

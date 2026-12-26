@@ -38,7 +38,7 @@ export const PRODUCT_EVENT_TOTALS: MetricDefinition = {
 export const STATE_FLAG_RATES: MetricDefinition = {
   metric: 'State Flag rates',
   definition:
-    'Flag total divided by the Flag Census, the accepted batches that carried a complete flag set, for the same UTC day and OS family. Summed over several days, a rate is a share of installation-days.',
+    'Flag total divided by the Flag Census, the accepted batches that carried a complete flag set, for the same UTC day and OS family. A value introduced by a later schema version is read over the Flag Census of that schema version or later, with its total summed over the same versions. Summed over several days, a rate is a share of installation-days.',
   isNot:
     'A share of Active Installations, or over several days a share of installations. Flags are never crossed with other flags, versions, or cohorts.',
 }

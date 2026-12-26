@@ -40,9 +40,25 @@ async function seedEvent(day: string, name: string, osFamily: string, total: num
     .run()
 }
 
-async function seedCensus(day: string, osFamily: string, batches: number) {
-  await env.DB.prepare('INSERT INTO flag_census (day, os_family, batches) VALUES (?, ?, ?)')
-    .bind(day, osFamily, batches)
+async function seedCensus(day: string, osFamily: string, batches: number, schemaVersion = 1) {
+  await env.DB.prepare(
+    'INSERT INTO flag_census (day, os_family, schema_version, batches) VALUES (?, ?, ?, ?)',
+  )
+    .bind(day, osFamily, schemaVersion, batches)
+    .run()
+}
+
+async function seedFlagTotal(
+  day: string,
+  name: string,
+  osFamily: string,
+  total: number,
+  schemaVersion = 1,
+) {
+  await env.DB.prepare(
+    'INSERT INTO flag_totals (day, name, os_family, schema_version, total) VALUES (?, ?, ?, ?, ?)',
+  )
+    .bind(day, name, osFamily, schemaVersion, total)
     .run()
 }
 
@@ -278,6 +294,109 @@ describe('stateFlags', () => {
       coverage: null,
       coverageAboveOne: true,
     })
+  })
+})
+
+describe('stateFlags across schema versions', () => {
+  const range = { from: TODAY, to: TODAY }
+  const REASON = 'provider_not_answered.superio.no_chip'
+
+  async function windowsFlags() {
+    const response = await stateFlags(env.DB, range, TODAY)
+    const [day] = response.days
+    if (day === undefined || day.withheld) throw new Error('expected a published Windows row')
+    return day
+  }
+
+  it('reads a v1 flag over the summed census and a reason over the schema 2 census only', async () => {
+    await seedCensus(TODAY, 'windows', 30, 1)
+    await seedCensus(TODAY, 'windows', 40, 2)
+    await seedFlagTotal(TODAY, 'provider_available.superio', 'windows', 15, 1)
+    await seedFlagTotal(TODAY, 'provider_available.superio', 'windows', 10, 2)
+    await seedFlagTotal(TODAY, REASON, 'windows', 20, 2)
+
+    const day = await windowsFlags()
+    const rate = (name: string) => day.flags.find((flag) => flag.name === name)
+
+    expect(day.census).toBe(70)
+    expect(rate('provider_available.superio')).toMatchObject({
+      sinceSchema: 1,
+      withheld: false,
+      census: 70,
+      total: 25,
+    })
+    expect(rate(REASON)).toMatchObject({
+      sinceSchema: 2,
+      withheld: false,
+      census: 40,
+      total: 20,
+      rate: 0.5,
+    })
+  })
+
+  it('withholds a reason as below_k when no schema 2 batch exists, and lists it anyway', async () => {
+    await seedCensus(TODAY, 'windows', 30, 1)
+
+    const day = await windowsFlags()
+
+    expect(day.flags.find((flag) => flag.name === REASON)).toEqual({
+      name: REASON,
+      group: 'provider_not_answered.superio',
+      sinceSchema: 2,
+      withheld: true,
+      reason: 'below_k',
+    })
+  })
+
+  it('withholds the reason breakdown as derivable while few schema 1 batches remain, and keeps provider_available', async () => {
+    await seedCensus(TODAY, 'windows', K / 4, 1)
+    await seedCensus(TODAY, 'windows', K + 10, 2)
+    await seedFlagTotal(TODAY, REASON, 'windows', 3, 2)
+    await seedFlagTotal(TODAY, 'provider_available.superio', 'windows', 3, 2)
+
+    const day = await windowsFlags()
+
+    expect(day.flags.find((flag) => flag.name === REASON)).toMatchObject({
+      withheld: true,
+      reason: 'derivable',
+    })
+    expect(day.flags.find((flag) => flag.name === 'provider_available.superio')).toMatchObject({
+      withheld: false,
+    })
+  })
+
+  it('never publishes a per-schema census or total', async () => {
+    await seedCensus(TODAY, 'windows', 30, 1)
+    await seedCensus(TODAY, 'windows', 40, 2)
+
+    const day = await windowsFlags()
+
+    expect(Object.keys(day).sort()).toEqual([
+      'census',
+      'coverage',
+      'coverageAboveOne',
+      'dailyActiveInstallations',
+      'day',
+      'final',
+      'flags',
+      'osFamily',
+      'suspect',
+      'withheld',
+    ])
+    for (const flag of day.flags) {
+      expect(Object.keys(flag)).not.toContain('schemaVersion')
+      expect(Object.keys(flag)).not.toContain('bySchema')
+    }
+  })
+
+  it('publishes no provider rate for an OS family that does not sample the provider', async () => {
+    await seedCensus(TODAY, 'macos', 30, 2)
+
+    const response = await stateFlags(env.DB, range, TODAY)
+    const [day] = response.days
+    if (day === undefined || day.withheld) throw new Error('expected a published row')
+
+    expect(day.flags.some((flag) => flag.group.startsWith('provider_'))).toBe(false)
   })
 })
 

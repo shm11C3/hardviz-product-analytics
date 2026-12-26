@@ -128,3 +128,77 @@ describe('0003_relabel_app_version_1_0_0', () => {
     }
   })
 })
+
+describe('0004_flags_by_schema_version', () => {
+  const MIGRATION = '0004_flags_by_schema_version.sql'
+
+  /**
+   * Puts flag_census and flag_totals back in their 0001 shape, from 0001's own
+   * statements, with the rows a deployed database holds before 0004 runs.
+   */
+  async function restorePre0004Tables(): Promise<void> {
+    const initial = env.TEST_MIGRATIONS.find((m) => m.name === '0001_initial.sql')
+    const create = (table: string) =>
+      initial?.queries.find((query) => query.includes(`CREATE TABLE ${table} `))
+    const statements = ['flag_census', 'flag_totals'].map((table) => create(table))
+    if (statements.some((statement) => statement === undefined)) {
+      throw new Error('0001_initial.sql no longer creates the flag tables')
+    }
+    await env.DB.batch([
+      env.DB.prepare('DROP TABLE flag_census'),
+      env.DB.prepare('DROP TABLE flag_totals'),
+      ...statements.map((statement) => env.DB.prepare(statement as string)),
+      env.DB.prepare("INSERT INTO flag_census VALUES ('2026-12-06', 'windows', 30)"),
+      env.DB.prepare("INSERT INTO flag_census VALUES ('2026-12-06', 'linux', 4)"),
+      env.DB.prepare(
+        "INSERT INTO flag_totals VALUES ('2026-12-06', 'navigation.grouped', 'windows', 21)",
+      ),
+      env.DB.prepare(
+        "INSERT INTO flag_totals VALUES ('2026-12-06', 'navigation.classic', 'windows', 9)",
+      ),
+    ])
+  }
+
+  it('keeps every census and flag total row, as schema 1', async () => {
+    await restorePre0004Tables()
+
+    await rerun(MIGRATION)
+
+    expect(await rows('SELECT * FROM flag_census ORDER BY os_family')).toEqual([
+      { day: '2026-12-06', os_family: 'linux', schema_version: 1, batches: 4 },
+      { day: '2026-12-06', os_family: 'windows', schema_version: 1, batches: 30 },
+    ])
+    expect(await rows('SELECT * FROM flag_totals ORDER BY name')).toEqual([
+      {
+        day: '2026-12-06',
+        name: 'navigation.classic',
+        os_family: 'windows',
+        schema_version: 1,
+        total: 9,
+      },
+      {
+        day: '2026-12-06',
+        name: 'navigation.grouped',
+        os_family: 'windows',
+        schema_version: 1,
+        total: 21,
+      },
+    ])
+  })
+
+  it('lets one day, flag, and OS family hold a row per schema version, and no schema version below 1', async () => {
+    await env.DB.prepare("INSERT INTO flag_census VALUES ('2026-12-06', 'windows', 1, 30)").run()
+    await env.DB.prepare("INSERT INTO flag_census VALUES ('2026-12-06', 'windows', 2, 5)").run()
+    await expect(
+      env.DB.prepare("INSERT INTO flag_census VALUES ('2026-12-06', 'windows', 2, 1)").run(),
+    ).rejects.toThrow(/UNIQUE/)
+    await expect(
+      env.DB.prepare("INSERT INTO flag_census VALUES ('2026-12-06', 'windows', 0, 1)").run(),
+    ).rejects.toThrow(/CHECK/)
+    await expect(
+      env.DB.prepare(
+        "INSERT INTO flag_totals VALUES ('2026-12-06', 'navigation.grouped', 'macos', 0, 1)",
+      ).run(),
+    ).rejects.toThrow(/CHECK/)
+  })
+})

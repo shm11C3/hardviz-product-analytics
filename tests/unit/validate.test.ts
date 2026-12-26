@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_COUNTER_COUNT, PRODUCT_EVENTS } from '../../src/contract'
+import { MAX_COUNTER_COUNT, productEventsOf } from '../../src/contract'
 import { addDays } from '../../src/date'
 import { validateBatch } from '../../src/ingest/validate'
 
@@ -8,6 +8,11 @@ const GO_LIVE = '2026-12'
 const DAY_TOKEN = '0123456789abcdef0123456789abcdef'
 const MONTH_TOKEN = 'fedcba9876543210fedcba9876543210'
 const FLAGS = ['navigation.grouped', 'view.performance.panels', 'hardware.cpu_vendor.intel']
+const V2_FLAGS = [
+  ...FLAGS,
+  'provider_available.pawnio_cpu',
+  'provider_not_answered.superio.no_chip',
+]
 
 type Json = Record<string, unknown>
 
@@ -159,11 +164,20 @@ describe('validateBatch', () => {
   })
 
   describe('versions and enums', () => {
-    it('accepts only schema and consent version 1, as numbers', () => {
-      for (const value of [0, 2, '1', true]) {
+    it('accepts only the published schema and consent pairs, as numbers', () => {
+      expect(validate(valid()).ok).toBe(true)
+      expect(validate(valid({ schemaVersion: 2, consentVersion: 2, flags: V2_FLAGS })).ok).toBe(
+        true,
+      )
+      for (const value of [0, 3, '1', true, null]) {
         expect(validate(valid({ schemaVersion: value }))).toEqual(INVALID)
         expect(validate(valid({ consentVersion: value }))).toEqual(INVALID)
       }
+    })
+
+    it('refuses a schema version paired with the other version’s consent version', () => {
+      expect(validate(valid({ schemaVersion: 1, consentVersion: 2 }))).toEqual(INVALID)
+      expect(validate(valid({ schemaVersion: 2, consentVersion: 1 }))).toEqual(INVALID)
     })
 
     it('accepts every listed OS family and CPU architecture', () => {
@@ -302,6 +316,60 @@ describe('validateBatch', () => {
       expect(validate(valid({ flags })).ok).toBe(true)
       expect(validate(valid({ osFamily: 'linux', flags }))).toEqual(INVALID)
     })
+
+    it('refuses a flag that a later schema version introduced in a schema 1 batch', () => {
+      const flags = [...FLAGS, 'provider_not_answered.superio.no_chip']
+      expect(validate(valid({ flags }))).toEqual(INVALID)
+      expect(validate(valid({ schemaVersion: 2, consentVersion: 2, flags: V2_FLAGS })).ok).toBe(
+        true,
+      )
+    })
+
+    describe('provider outcome, schema 2', () => {
+      const v2 = (flags: string[], osFamily = 'windows') =>
+        validate(valid({ schemaVersion: 2, consentVersion: 2, osFamily, flags }))
+      const CPU_ANSWERED = 'provider_available.pawnio_cpu'
+      const SUPERIO_ANSWERED = 'provider_available.superio'
+      const CPU_REASON = 'provider_not_answered.pawnio_cpu.unsupported_cpu'
+      const SUPERIO_REASON = 'provider_not_answered.superio.refused'
+
+      it('accepts exactly one outcome per provider, answered or not', () => {
+        for (const outcomes of [
+          [CPU_ANSWERED, SUPERIO_ANSWERED],
+          [CPU_REASON, SUPERIO_REASON],
+          [CPU_ANSWERED, SUPERIO_REASON],
+          [CPU_REASON, SUPERIO_ANSWERED],
+        ]) {
+          expect(v2([...FLAGS, ...outcomes]).ok).toBe(true)
+        }
+      })
+
+      it('refuses a Windows set with no outcome for a provider', () => {
+        expect(v2(FLAGS)).toEqual(INVALID)
+        expect(v2([...FLAGS, CPU_ANSWERED])).toEqual(INVALID)
+        expect(v2([...FLAGS, SUPERIO_REASON])).toEqual(INVALID)
+      })
+
+      it('refuses a Windows set with two outcomes for a provider', () => {
+        const base = [...FLAGS, SUPERIO_ANSWERED]
+        expect(v2([...base, CPU_ANSWERED, CPU_REASON])).toEqual(INVALID)
+        expect(v2([...base, CPU_REASON, 'provider_not_answered.pawnio_cpu.access_failed'])).toEqual(
+          INVALID,
+        )
+        expect(v2([...FLAGS, CPU_ANSWERED, SUPERIO_ANSWERED, SUPERIO_REASON])).toEqual(INVALID)
+      })
+
+      it('refuses provider_not_answered flags outside Windows and requires none there', () => {
+        expect(v2([...FLAGS], 'macos').ok).toBe(true)
+        expect(v2([...FLAGS], 'linux').ok).toBe(true)
+        expect(v2([...FLAGS, SUPERIO_REASON], 'macos')).toEqual(INVALID)
+        expect(v2([...FLAGS, CPU_ANSWERED], 'linux')).toEqual(INVALID)
+      })
+
+      it('leaves a schema 2 batch without flags valid', () => {
+        expect(validate(valid({ schemaVersion: 2, consentVersion: 2 })).ok).toBe(true)
+      })
+    })
   })
 
   describe('counters', () => {
@@ -317,7 +385,7 @@ describe('validateBatch', () => {
 
     it('accepts 64 counters and refuses 65', () => {
       const all = [-2, -1, 0, 1, 2].flatMap((offset) =>
-        PRODUCT_EVENTS.map((name) => counter({ day: addDays(TODAY, offset), name })),
+        productEventsOf(1).map((name) => counter({ day: addDays(TODAY, offset), name })),
       )
       expect(validate(valid({ counters: all.slice(0, 64) })).ok).toBe(true)
       expect(validate(valid({ counters: all.slice(0, 65) }))).toEqual(INVALID)
@@ -337,6 +405,15 @@ describe('validateBatch', () => {
         INVALID,
       )
       expect(validate(valid({ counters: [counter({ day: '2026-12-32' })] }))).toEqual(INVALID)
+    })
+
+    it('accepts the Workload Periods tab event in schema 2 and refuses it in schema 1', () => {
+      const counters = [counter({ name: 'capability.insight_opened.workload' })]
+      expect(validate(valid({ counters }))).toEqual(INVALID)
+      expect(validate(valid({ schemaVersion: 2, consentVersion: 2, counters }))).toMatchObject({
+        ok: true,
+        batch: { counters },
+      })
     })
 
     it('refuses a (day, name) pair twice but not a pair that differs in either', () => {
