@@ -53,15 +53,16 @@ const STORE_TOKEN = `
   ON CONFLICT (period_kind, period, token) DO NOTHING`
 
 const COUNT_CENSUS = `
-  INSERT INTO flag_census (day, os_family, batches)
-  SELECT ?2, ?3, 1 WHERE ${NEW_BATCH}
-  ON CONFLICT (day, os_family) DO UPDATE SET batches = batches + 1`
+  INSERT INTO flag_census (day, os_family, schema_version, batches)
+  SELECT ?2, ?3, ?4, 1 WHERE ${NEW_BATCH}
+  ON CONFLICT (day, os_family, schema_version) DO UPDATE SET batches = batches + 1`
 
-// Each flag is added to its own total; the set is never stored together.
+// Each flag is added to its own total, per schema version; the set is never
+// stored together.
 const ADD_FLAGS = `
-  INSERT INTO flag_totals (day, name, os_family, total)
-  SELECT ?2, flag.value, ?3, 1 FROM json_each(?4) AS flag WHERE ${NEW_BATCH}
-  ON CONFLICT (day, name, os_family) DO UPDATE SET total = total + 1`
+  INSERT INTO flag_totals (day, name, os_family, schema_version, total)
+  SELECT ?2, flag.value, ?3, ?5, 1 FROM json_each(?4) AS flag WHERE ${NEW_BATCH}
+  ON CONFLICT (day, name, os_family, schema_version) DO UPDATE SET total = total + 1`
 
 const ADD_COUNTERS = `
   INSERT INTO event_counters (day, name, os_family, total)
@@ -110,8 +111,16 @@ export async function ingestBatch(
 
   if (batch.flags !== undefined) {
     statements.push(
-      db.prepare(COUNT_CENSUS).bind(batchId, installation.day, osFamily),
-      db.prepare(ADD_FLAGS).bind(batchId, installation.day, osFamily, JSON.stringify(batch.flags)),
+      db.prepare(COUNT_CENSUS).bind(batchId, installation.day, osFamily, batch.schemaVersion),
+      db
+        .prepare(ADD_FLAGS)
+        .bind(
+          batchId,
+          installation.day,
+          osFamily,
+          JSON.stringify(batch.flags),
+          batch.schemaVersion,
+        ),
     )
   }
   if (batch.counters !== undefined && batch.counters.length > 0) {

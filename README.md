@@ -15,8 +15,8 @@ in the app. What the app may send, and why, is the public contract:
 - Design:
   [`docs/design/product-analytics.md`](https://github.com/shm11C3/HardwareVisualizer/blob/develop/docs/design/product-analytics.md)
 
-This repository implements the service side of contract version 1 and owns the
-service details the design leaves to it. If this README and the contract
+This repository implements the service side of contract versions 1 and 2 and
+owns the service details the design leaves to it. If this README and the contract
 disagree, the contract wins and this README is the bug.
 
 ## Status
@@ -39,8 +39,8 @@ aggregate count with no token in it.
 | Installation Tokens        | One row per `(period_kind, period, token)`, nothing else                           | Day tokens until 3 days after their day; month tokens until 3 days after their month ends |
 | Batch ids                  | One random UUID per accepted batch, with the UTC day it arrived                    | 7 days, to drop retried duplicates                                                        |
 | Active Installation counts | Per `(period, cohort_month, os_family, cpu_arch, app_version)`                     | As an aggregate time series                                                               |
-| State Flag totals          | Per `(day, name, os_family)`                                                       | As an aggregate time series                                                               |
-| Flag Census                | Per `(day, os_family)`                                                             | As an aggregate time series                                                               |
+| State Flag totals          | Per `(day, name, os_family, schema_version)`                                       | As an aggregate time series                                                               |
+| Flag Census                | Per `(day, os_family, schema_version)`                                             | As an aggregate time series                                                               |
 | Product Event counters     | Per `(day, name, os_family)`                                                       | As an aggregate time series                                                               |
 | Quality counters           | Per UTC day: accepted batches, repeated batch ids, and rejected requests by reason | As an aggregate time series                                                               |
 | Suspect-period marks       | A period and the maintainer's reason                                               | As long as the period's rows                                                              |
@@ -51,7 +51,9 @@ aggregate count with no token in it.
   None of them is logged either, and the Worker's request logging is off.
 - Any row that holds one installation's State Flags together. Flags are added
   to their own per-flag daily total at ingest, so "installations with the
-  archive off and the tray widget on" cannot be answered.
+  archive off and the tray widget on" cannot be answered. The schema version
+  is one more key of that total: it says which contract version the batch
+  used, not which installation sent it, and no rate is published per version.
 - Any row that pairs a day token with a month token, or a token with an app
   version, OS, architecture, or Consent Cohort.
 - A persistent installation, device, or user identifier. Tokens rotate every
@@ -74,28 +76,43 @@ processes in doing so.
 
 ## Ingest: `POST /v1/batches`
 
-The body is one contract v1 batch. Its JSON Schema is
-[`schema/batch.v1.schema.json`](schema/batch.v1.schema.json), and
-[`examples/v1/`](examples/v1) holds example payloads that HardwareVisualizer's
-client tests serialize too. Keeping the schema, the examples, and the client in
-step is a manual review step on both sides; see the pull request checklist.
+The body is one batch of contract v1 or v2. The JSON Schemas are
+[`schema/batch.v1.schema.json`](schema/batch.v1.schema.json) and
+[`schema/batch.v2.schema.json`](schema/batch.v2.schema.json), and
+[`examples/v1/`](examples/v1) and [`examples/v2/`](examples/v2) hold example
+payloads that HardwareVisualizer's client tests serialize too. Keeping the
+schemas, the examples, and the client in step is a manual review step on both
+sides; see the pull request checklist.
 
 | Status | Body                                 | When                                                                                    |
 | ------ | ------------------------------------ | --------------------------------------------------------------------------------------- |
 | `202`  | `{"status":"accepted"}`              | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
-| `400`  | `{"error":"invalid"}`                | Not a strict contract v1 batch                                                          |
+| `400`  | `{"error":"invalid"}`                | Not a strict contract v1 or v2 batch                                                    |
 | `400`  | `{"error":"outside_day_window"}`     | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
 | `413`  | `{"error":"too_large"}`              | Body over 8 KiB                                                                         |
 | `415`  | `{"error":"unsupported_media_type"}` | `Content-Type` is not `application/json`                                                |
 | `429`  | `{"error":"rate_limited"}`           | Edge rate limit reached for the connection                                              |
 
 Validation follows the design's service contract: unknown fields are rejected
-at every level; every enum is checked against the published v1 lists; at most
-64 counters and 64 flags; each `count` is an integer from 1 to 10000;
-`cohortMonth` is neither after `installation.month` nor before the go-live
-month, 2026-12 (the `GO_LIVE_MONTH` var in [`wrangler.jsonc`](wrangler.jsonc));
-a `flags` array holds exactly one variant of each exclusive group; and `provider_available.*` is accepted only with `osFamily` `windows`.
+at every level; every enum is checked against the published lists of the
+batch's own schema version; at most 64 counters and 64 flags; each `count` is an integer from 1 to
+10000; `cohortMonth` is neither after `installation.month` nor before the
+go-live month, 2026-12 (the `GO_LIVE_MONTH` var in
+[`wrangler.jsonc`](wrangler.jsonc)); a `flags` array holds exactly one variant
+of each exclusive group; and `provider_available.*` and
+`provider_not_answered.*` are accepted only with `osFamily` `windows`.
 Each response is added to that day's quality counters by outcome.
+
+Two schema versions are published, and each pairs with one consent version:
+schema 1 with consent 1, schema 2 with consent 2. Any other pair is `invalid`.
+A batch is validated against its own version. Schema 1 batches are accepted
+exactly as before, and a schema 1 batch that carries a flag or a Product Event
+introduced by schema 2 (`provider_not_answered.*`,
+`capability.insight_opened.workload`) is `invalid`. From schema 2, a Windows `flags` array holds, for each
+provider (`pawnio_cpu`, `superio`), exactly one flag among
+`provider_available.<provider>` and `provider_not_answered.<provider>.*`: none
+or two is `invalid`. A schema 1 Windows set may still leave `provider_available`
+out.
 
 The `application/json` requirement is what keeps web pages out. A browser sends
 `text/plain`, form, and multipart bodies to another origin without a CORS
@@ -130,7 +147,7 @@ size, and quality counters and suspect marks are published beside the metrics.
 | `GET /v1/public/active-installations` | `period=day\|month`, `from`, `to` (days or months) | Per period: the total, always published, plus one-dimension breakdowns by OS family, architecture, app version, and Consent Cohort. A breakdown value below k is omitted.          |
 | `GET /v1/public/retention`            | `from`, `to` (months)                              | Consent Cohort Retention for each cohort in the range at every later month up to `to`. A cohort whose own-month size is below k is listed as `suppressed`. Ratios are not clamped. |
 | `GET /v1/public/feature-usage`        | `from`, `to` (days)                                | Product Event totals per day and name, always published. A per-OS-family split is shown only for OS families with at least k Daily Active Installations that day.                  |
-| `GET /v1/public/state-flags`          | `from`, `to` (days)                                | Per day and OS family: the Flag Census, each flag's total and rate over that census, and census coverage. Rows whose census is below k are `withheld`.                             |
+| `GET /v1/public/state-flags`          | `from`, `to` (days)                                | Per day and OS family: the summed Flag Census, each flag's total and rate over its own census, and census coverage. Rows whose summed census is below k are `withheld`.            |
 
 - The total minus the published values of a breakdown would reveal the
   withheld values as one figure. A breakdown is therefore empty when its
@@ -147,6 +164,27 @@ size, and quality counters and suspect marks are published beside the metrics.
   labeled.
 - A rate over several days is the sum of flag totals over the sum of census
   entries: a share of installation-days. The endpoint publishes daily rows only.
+- Each flag carries `sinceSchema`, the schema version that introduced it. Its
+  rate is the flag total over the Flag Census of that schema version or later,
+  with the total summed over the same versions: a batch of an older version
+  could not carry the flag and would otherwise count as "off". A flag from
+  contract v1 is read over the census summed over every version. An exclusive
+  or reason group (`provider_not_answered.<provider>`) is read as one
+  breakdown over the census of its latest value, so its shares sum to 1. The
+  rate lists its own `census` and `total`; a per-version census or rate is
+  never published.
+- A flag rate is withheld, with no total, rate, or census, when its census is
+  below k (`reason: "below_k"`), or when it would let a reader work out a
+  population below k by subtraction (`reason: "derivable"`). The second case
+  applies to two rates over censuses of schema `M` or later and schema `N` or
+  later, `M` below `N`, when the batches of versions `M` through `N - 1` number
+  between 1 and k - 1: the rate over the later census is withheld and the
+  earlier one kept. The summed census (version 1) is always kept. While
+  between 1 and k - 1 Windows batches of schema 1 arrive on a day beside the
+  schema 2 ones, the `provider_not_answered` breakdown is withheld and
+  `provider_available` stays.
+- `provider_available` is read over the summed census and is never added to
+  the `provider_not_answered` rates, whose census is smaller.
 
 ## Marking a period suspect
 
@@ -281,7 +319,13 @@ out the commit that run checked, applies pending D1 migrations with
 `wrangler d1 migrations apply --remote`, then runs `wrangler deploy`. It can
 also be started by hand on `main`. Only one deploy runs at a time and none is
 cancelled, so a deploy never stops between migrating and deploying. A
-migration must therefore keep the currently deployed code working.
+migration must therefore keep the currently deployed code working, or make it
+fail only with `5xx` responses, which the client retries: a sealed batch stays
+at the head of its queue on `5xx` and is sent again unchanged with the same
+batch id, so nothing is lost silently or counted twice.
+[`migrations/0004`](migrations/0004_flags_by_schema_version.sql) is the second
+case: it changes the primary keys of the flag tables, so the previous code's
+flag upserts fail until the new code runs.
 
 The deploy workflow reads two secrets from the `production` environment:
 

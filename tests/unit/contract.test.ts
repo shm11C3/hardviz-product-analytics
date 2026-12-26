@@ -2,11 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   APP_VERSION_PATTERN,
   BATCH_ID_PATTERN,
+  CONSENT_VERSION_OF_SCHEMA,
   DAY_PATTERN,
   FLAG_GROUPS,
   flagAllowedOn,
+  flagSince,
   MONTH_PATTERN,
   OS_FAMILIES,
+  PRODUCT_EVENTS,
+  productEventsOf,
+  providerOf,
+  providerOutcomeFlags,
+  SCHEMA_VERSIONS,
   STATE_FLAGS,
   type StateFlag,
   TOKEN_PATTERN,
@@ -17,7 +24,7 @@ describe('STATE_FLAGS', () => {
     expect(STATE_FLAGS).toEqual(Object.values(FLAG_GROUPS).flatMap((group) => group.flags))
     expect(new Set(STATE_FLAGS).size).toBe(STATE_FLAGS.length)
     expect(STATE_FLAGS[0]).toBe('feature_on.hardware_archive')
-    expect(STATE_FLAGS.at(-1)).toBe('provider_available.superio')
+    expect(STATE_FLAGS.at(-1)).toBe('provider_not_answered.superio.access_failed')
   })
 })
 
@@ -30,7 +37,12 @@ describe('flagAllowedOn', () => {
   })
 
   it('allows a restricted group only on its OS families', () => {
-    for (const flag of FLAG_GROUPS.provider_available.flags) {
+    const providerFlags = [
+      ...FLAG_GROUPS.provider_available.flags,
+      ...FLAG_GROUPS['provider_not_answered.pawnio_cpu'].flags,
+      ...FLAG_GROUPS['provider_not_answered.superio'].flags,
+    ]
+    for (const flag of providerFlags) {
       expect(flagAllowedOn(flag, 'windows')).toBe(true)
       expect(flagAllowedOn(flag, 'macos')).toBe(false)
       expect(flagAllowedOn(flag, 'linux')).toBe(false)
@@ -39,6 +51,67 @@ describe('flagAllowedOn', () => {
 
   it('treats a flag outside every group as unrestricted', () => {
     expect(flagAllowedOn('unknown.flag' as StateFlag, 'linux')).toBe(true)
+  })
+})
+
+describe('published versions', () => {
+  it('pairs each schema version with exactly one consent version', () => {
+    expect(SCHEMA_VERSIONS).toEqual([1, 2])
+    expect(CONSENT_VERSION_OF_SCHEMA).toEqual({ 1: 1, 2: 2 })
+  })
+})
+
+describe('flagSince', () => {
+  it('gives every v1 flag schema version 1 and every provider_not_answered flag 2', () => {
+    for (const flag of STATE_FLAGS) {
+      expect(flagSince(flag)).toBe(flag.startsWith('provider_not_answered.') ? 2 : 1)
+    }
+  })
+})
+
+describe('productEventsOf', () => {
+  it('gives schema 2 every event and schema 1 all but the Workload Periods tab', () => {
+    expect(productEventsOf(2)).toEqual(PRODUCT_EVENTS)
+    expect(productEventsOf(1)).toEqual(
+      PRODUCT_EVENTS.filter((name) => name !== 'capability.insight_opened.workload'),
+    )
+  })
+})
+
+describe('providerOf', () => {
+  it('names the provider of an availability flag and of a reason flag alike', () => {
+    expect(providerOf('provider_available.pawnio_cpu')).toBe('pawnio_cpu')
+    expect(providerOf('provider_not_answered.pawnio_cpu.unsupported_cpu')).toBe('pawnio_cpu')
+    expect(providerOf('provider_available.superio')).toBe('superio')
+    expect(providerOf('provider_not_answered.superio.no_chip')).toBe('superio')
+  })
+
+  it('names no provider for a flag that reports on none', () => {
+    expect(providerOf('navigation.grouped')).toBeUndefined()
+  })
+})
+
+describe('providerOutcomeFlags', () => {
+  it('requires one outcome per provider on Windows from schema 2, pairing available with reasons', () => {
+    const [cpu, superio] = providerOutcomeFlags('windows', 2)
+    expect(cpu).toEqual([
+      'provider_available.pawnio_cpu',
+      ...FLAG_GROUPS['provider_not_answered.pawnio_cpu'].flags,
+    ])
+    expect(superio).toEqual([
+      'provider_available.superio',
+      ...FLAG_GROUPS['provider_not_answered.superio'].flags,
+    ])
+    expect(providerOutcomeFlags('windows', 2)).toHaveLength(2)
+  })
+
+  it('requires no outcome in schema 1, which may leave provider_available out', () => {
+    expect(providerOutcomeFlags('windows', 1)).toEqual([])
+  })
+
+  it('requires no outcome where the providers are not sampled', () => {
+    expect(providerOutcomeFlags('macos', 2)).toEqual([])
+    expect(providerOutcomeFlags('linux', 2)).toEqual([])
   })
 })
 

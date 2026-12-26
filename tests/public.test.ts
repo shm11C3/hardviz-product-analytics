@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
-import { batch, COMPLETE_FLAGS, postBatch, randomToken, rows, TODAY } from './helpers'
+import { batch, batchV2, COMPLETE_FLAGS, postBatch, randomToken, rows, TODAY } from './helpers'
 
 /** GETs a public endpoint on an app whose clock reads noon UTC of `today`. */
 async function get<T = Record<string, unknown>>(path: string, today = TODAY) {
@@ -213,7 +213,16 @@ interface FlagDay {
   dailyActiveInstallations?: number | null
   coverage?: number | null
   coverageAboveOne?: boolean
-  flags?: { name: string; group: string; total: number; rate: number }[]
+  flags?: {
+    name: string
+    group: string
+    sinceSchema: number
+    withheld: boolean
+    reason?: string
+    census?: number
+    total?: number
+    rate?: number
+  }[]
 }
 
 describe('GET /v1/public/state-flags', () => {
@@ -253,8 +262,40 @@ describe('GET /v1/public/state-flags', () => {
     // Exclusive groups share the census; their rates sum to 1.
     for (const group of ['navigation', 'view.performance', 'hardware.cpu_vendor']) {
       const shares = windows?.flags?.filter((flag) => flag.group === group) ?? []
-      expect(shares.reduce((sum, flag) => sum + flag.rate, 0)).toBeCloseTo(1)
+      expect(shares.reduce((sum, flag) => sum + (flag.rate ?? 0), 0)).toBeCloseTo(1)
     }
+  })
+
+  it('reads a schema 2 reason over the schema 2 census, beside a v1 flag over the summed census', async () => {
+    // 20 schema 1 Windows batches and 20 schema 2 ones, 5 of which did not answer.
+    for (let index = 0; index < 20; index++) {
+      expect((await postBatch(batch({ flags: COMPLETE_FLAGS }))).status).toBe(202)
+      const outcome =
+        index < 5 ? 'provider_not_answered.superio.no_chip' : 'provider_available.superio'
+      expect(
+        (
+          await postBatch(
+            batchV2({ flags: [...COMPLETE_FLAGS, 'provider_available.pawnio_cpu', outcome] }),
+          )
+        ).status,
+      ).toBe(202)
+    }
+
+    const { body } = await get<{ days: FlagDay[] }>(`/state-flags?from=${TODAY}&to=${TODAY}`)
+    const [windows] = body.days
+    const flag = (name: string) => windows?.flags?.find((candidate) => candidate.name === name)
+
+    expect(windows?.census).toBe(40)
+    expect(flag('navigation.grouped')).toMatchObject({ census: 40, total: 40, rate: 1 })
+    expect(flag('provider_not_answered.superio.no_chip')).toMatchObject({
+      sinceSchema: 2,
+      withheld: false,
+      census: 20,
+      total: 5,
+      rate: 0.25,
+    })
+    // Schema 1 batches carry no provider_available flag; the rate stays over the summed census.
+    expect(flag('provider_available.superio')).toMatchObject({ census: 40, total: 15, rate: 0.375 })
   })
 
   it('withholds a day and OS family whose census is below k', async () => {
