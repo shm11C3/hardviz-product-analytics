@@ -167,9 +167,9 @@ function parseFlags(value: unknown, osFamily: OsFamily, schemaVersion: SchemaVer
   check(flags.every((flag) => flagAllowedOn(flag, osFamily)))
   // A batch cannot carry a flag its own schema version has not introduced.
   check(flags.every((flag) => flagSince(flag) <= schemaVersion))
-  // A complete set carries exactly one variant of each exclusive group.
+  // A complete set carries exactly one variant of each exclusive group its version has.
   for (const group of Object.values(FLAG_GROUPS) as FlagGroup[]) {
-    if (group.kind !== 'exclusive') continue
+    if (group.kind !== 'exclusive' || group.since > schemaVersion) continue
     check(flags.filter((flag) => group.flags.includes(flag)).length === 1)
   }
   // And exactly one outcome per provider, from the schema that names reasons.

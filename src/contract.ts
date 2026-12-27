@@ -1,5 +1,5 @@
 /**
- * Contract versions 1 and 2, as published in HardwareVisualizer's
+ * Contract versions 1 to 3, as published in HardwareVisualizer's
  * `docs/user/product-analytics.md` and `docs/design/product-analytics.md`.
  * Every list here is an allowlist: a value that is not listed is rejected.
  * `schema/batch.v<N>.schema.json` publishes the lists and limits of schema
@@ -7,16 +7,17 @@
  */
 
 /** Every schema version a supported release still sends. */
-export const SCHEMA_VERSIONS = [1, 2] as const
+export const SCHEMA_VERSIONS = [1, 2, 3] as const
 export type SchemaVersion = (typeof SCHEMA_VERSIONS)[number]
 
 /**
  * The consent version each schema version pairs with. The two move
  * separately in the design, but only these pairs are published: a batch with
  * any other pair is invalid. Schema 2 pairs with consent 2, which brought the
- * Data Category wording.
+ * Data Category wording, and schema 3 with consent 3, which added the
+ * "Database in use" category.
  */
-export const CONSENT_VERSION_OF_SCHEMA = { 1: 1, 2: 2 } as const satisfies Record<
+export const CONSENT_VERSION_OF_SCHEMA = { 1: 1, 2: 2, 3: 3 } as const satisfies Record<
   SchemaVersion,
   number
 >
@@ -62,7 +63,7 @@ export function productEventsOf(schemaVersion: SchemaVersion): ProductEvent[] {
 /**
  * How a group's flags relate inside one complete flag set:
  * - `independent`: any subset may be present;
- * - `exclusive`: exactly one variant is present;
+ * - `exclusive`: exactly one variant is present, from the group's `since` on;
  * - `multiValued`: any subset may be present, one per detected vendor;
  * - `reason`: the not-answered reasons of one provider. Alone, any subset may
  *   be present; the provider outcome rule (see {@link providerOutcomeFlags})
@@ -168,6 +169,11 @@ export const FLAG_GROUPS = {
       'provider_not_answered.superio.access_failed',
     ],
     osFamilies: ['windows'],
+  },
+  database: {
+    kind: 'exclusive',
+    since: 3,
+    flags: ['database.sqlite', 'database.duckdb', 'database.unavailable'],
   },
 } as const satisfies Record<string, FlagGroup>
 

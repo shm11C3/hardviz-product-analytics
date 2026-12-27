@@ -325,6 +325,17 @@ describe('validateBatch', () => {
       )
     })
 
+    it('requires exactly one database flag from schema 3 and refuses it before', () => {
+      const v3 = (flags: string[], version = 3) =>
+        validate(valid({ schemaVersion: version, consentVersion: version, flags }))
+      for (const flag of ['database.sqlite', 'database.duckdb', 'database.unavailable']) {
+        expect(v3([...V2_FLAGS, flag]).ok).toBe(true)
+        expect(v3([...V2_FLAGS, flag], 2)).toEqual(INVALID)
+      }
+      expect(v3(V2_FLAGS)).toEqual(INVALID)
+      expect(v3([...V2_FLAGS, 'database.sqlite', 'database.duckdb'])).toEqual(INVALID)
+    })
+
     describe('provider outcome, schema 2', () => {
       const v2 = (flags: string[], osFamily = 'windows') =>
         validate(valid({ schemaVersion: 2, consentVersion: 2, osFamily, flags }))

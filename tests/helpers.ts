@@ -85,6 +85,16 @@ export function batchV2(overrides: BatchOverrides = {}): Record<string, unknown>
   })
 }
 
+/** A valid schema 3 Windows batch for {@link TODAY}; see {@link batch}. */
+export function batchV3(overrides: BatchOverrides = {}): Record<string, unknown> {
+  return batch({
+    schemaVersion: 3,
+    consentVersion: 3,
+    flags: [...COMPLETE_FLAGS, ...OUTCOME_FLAGS_V2, 'database.sqlite'],
+    ...overrides,
+  })
+}
+
 /** Every row a query returns. */
 export async function rows<T = Record<string, unknown>>(sql: string, ...params: unknown[]) {
   const { results } = await env.DB.prepare(sql)
