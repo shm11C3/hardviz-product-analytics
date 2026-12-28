@@ -249,7 +249,7 @@ describe('POST /v1/batches validation', () => {
   it('rejects a schema version paired with another version’s consent version', async () => {
     await expectRejected(batch({ schemaVersion: 1, consentVersion: 2 }))
     await expectRejected(batchV2({ consentVersion: 1 }))
-    await expectRejected(batch({ schemaVersion: 3, consentVersion: 3 }))
+    await expectRejected(batch({ schemaVersion: 4, consentVersion: 4 }))
   })
 
   it('rejects a schema 1 batch that carries a provider_not_answered flag', async () => {

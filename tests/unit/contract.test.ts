@@ -24,7 +24,7 @@ describe('STATE_FLAGS', () => {
     expect(STATE_FLAGS).toEqual(Object.values(FLAG_GROUPS).flatMap((group) => group.flags))
     expect(new Set(STATE_FLAGS).size).toBe(STATE_FLAGS.length)
     expect(STATE_FLAGS[0]).toBe('feature_on.hardware_archive')
-    expect(STATE_FLAGS.at(-1)).toBe('provider_not_answered.superio.access_failed')
+    expect(STATE_FLAGS.at(-1)).toBe('database.unavailable')
   })
 })
 
@@ -56,22 +56,28 @@ describe('flagAllowedOn', () => {
 
 describe('published versions', () => {
   it('pairs each schema version with exactly one consent version', () => {
-    expect(SCHEMA_VERSIONS).toEqual([1, 2])
-    expect(CONSENT_VERSION_OF_SCHEMA).toEqual({ 1: 1, 2: 2 })
+    expect(SCHEMA_VERSIONS).toEqual([1, 2, 3])
+    expect(CONSENT_VERSION_OF_SCHEMA).toEqual({ 1: 1, 2: 2, 3: 3 })
   })
 })
 
 describe('flagSince', () => {
-  it('gives every v1 flag schema version 1 and every provider_not_answered flag 2', () => {
+  it('gives provider_not_answered flags 2, database flags 3, and every other flag 1', () => {
     for (const flag of STATE_FLAGS) {
-      expect(flagSince(flag)).toBe(flag.startsWith('provider_not_answered.') ? 2 : 1)
+      const since = flag.startsWith('provider_not_answered.')
+        ? 2
+        : flag.startsWith('database.')
+          ? 3
+          : 1
+      expect(flagSince(flag)).toBe(since)
     }
   })
 })
 
 describe('productEventsOf', () => {
-  it('gives schema 2 every event and schema 1 all but the Workload Periods tab', () => {
+  it('gives schema 2 and later every event and schema 1 all but the Workload Periods tab', () => {
     expect(productEventsOf(2)).toEqual(PRODUCT_EVENTS)
+    expect(productEventsOf(3)).toEqual(PRODUCT_EVENTS)
     expect(productEventsOf(1)).toEqual(
       PRODUCT_EVENTS.filter((name) => name !== 'capability.insight_opened.workload'),
     )
