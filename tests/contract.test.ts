@@ -5,8 +5,11 @@ import flagsAcrossMidnight from '../examples/v1/flags-across-midnight.json'
 import heartbeat from '../examples/v1/heartbeat.json'
 import macosNoProviderFlags from '../examples/v2/macos-no-provider-flags.json'
 import windowsSuperioNotAnswered from '../examples/v2/windows-superio-not-answered.json'
+import macosDuckdb from '../examples/v3/macos-duckdb.json'
+import windowsSqlite from '../examples/v3/windows-sqlite.json'
 import schemaV1 from '../schema/batch.v1.schema.json'
 import schemaV2 from '../schema/batch.v2.schema.json'
+import schemaV3 from '../schema/batch.v3.schema.json'
 import {
   APP_VERSION_PATTERN,
   BATCH_ID_PATTERN,
@@ -36,6 +39,8 @@ const examples = {
   'v1/flags-across-midnight': { body: flagsAcrossMidnight, today: '2026-12-05' },
   'v2/windows-superio-not-answered': { body: windowsSuperioNotAnswered, today: '2026-12-10' },
   'v2/macos-no-provider-flags': { body: macosNoProviderFlags, today: '2026-12-10' },
+  'v3/windows-sqlite': { body: windowsSqlite, today: '2026-12-10' },
+  'v3/macos-duckdb': { body: macosDuckdb, today: '2026-12-10' },
 }
 
 describe('contract examples', () => {
@@ -75,6 +80,7 @@ const flagsOf = (version: number) => STATE_FLAGS.filter((flag) => flagSince(flag
 describe.each([
   [1, schemaV1],
   [2, schemaV2],
+  [3, schemaV3],
 ] as const)('published JSON Schema, contract v%i', (version, schema) => {
   const { properties, $defs } = schema
   const counterItems = properties.counters.items
@@ -112,7 +118,7 @@ describe.each([
 
   it('requires exactly one variant of the same exclusive groups', () => {
     const exclusive = Object.values(FLAG_GROUPS)
-      .filter((group) => group.kind === 'exclusive')
+      .filter((group) => group.kind === 'exclusive' && group.since <= version)
       .map((group) => group.flags)
     expect(properties.flags.allOf.map((rule) => rule.contains.enum)).toEqual(exclusive)
     for (const rule of properties.flags.allOf) {
@@ -128,20 +134,26 @@ describe.each([
   })
 })
 
-describe('published JSON Schema, contract v2 provider outcome', () => {
-  it('requires, on Windows, exactly one outcome flag per provider, as the Worker does', () => {
-    const [, ...outcomeRules] = schemaV2.allOf as unknown as OutcomeRule[]
-    expect(outcomeRules.map((rule) => rule.then.properties.flags.contains.enum)).toEqual(
-      providerOutcomeFlags('windows', 2),
-    )
-    for (const rule of outcomeRules) {
-      expect(rule.if.properties.osFamily).toEqual({ const: 'windows' })
-      expect([
-        rule.then.properties.flags.minContains,
-        rule.then.properties.flags.maxContains,
-      ]).toEqual([1, 1])
-    }
-  })
+describe('published JSON Schema, provider outcome', () => {
+  it.each([
+    [2, schemaV2],
+    [3, schemaV3],
+  ] as const)(
+    'requires, on Windows, exactly one outcome flag per provider in v%i, as the Worker does',
+    (version, schema) => {
+      const [, ...outcomeRules] = schema.allOf as unknown as OutcomeRule[]
+      expect(outcomeRules.map((rule) => rule.then.properties.flags.contains.enum)).toEqual(
+        providerOutcomeFlags('windows', version),
+      )
+      for (const rule of outcomeRules) {
+        expect(rule.if.properties.osFamily).toEqual({ const: 'windows' })
+        expect([
+          rule.then.properties.flags.minContains,
+          rule.then.properties.flags.maxContains,
+        ]).toEqual([1, 1])
+      }
+    },
+  )
 
   it('leaves schema 1 without an outcome rule, so a Windows set may omit provider_available', () => {
     expect(schemaV1.allOf).toHaveLength(1)

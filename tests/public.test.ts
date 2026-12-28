@@ -1,7 +1,16 @@
 import { env } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
-import { batch, batchV2, COMPLETE_FLAGS, postBatch, randomToken, rows, TODAY } from './helpers'
+import {
+  batch,
+  batchV2,
+  batchV3,
+  COMPLETE_FLAGS,
+  postBatch,
+  randomToken,
+  rows,
+  TODAY,
+} from './helpers'
 
 /** GETs a public endpoint on an app whose clock reads noon UTC of `today`. */
 async function get<T = Record<string, unknown>>(path: string, today = TODAY) {
@@ -296,6 +305,22 @@ describe('GET /v1/public/state-flags', () => {
     })
     // Schema 1 batches carry no provider_available flag; the rate stays over the summed census.
     expect(flag('provider_available.superio')).toMatchObject({ census: 40, total: 15, rate: 0.375 })
+  })
+
+  it('reads the database breakdown over schema 3 batches only', async () => {
+    for (let index = 0; index < 20; index++) {
+      await postBatch(batchV2())
+      const database = index < 15 ? 'database.sqlite' : 'database.duckdb'
+      const { flags } = batchV2() as { flags: string[] }
+      expect((await postBatch(batchV3({ flags: [...flags, database] }))).status).toBe(202)
+    }
+
+    const { body } = await get<{ days: FlagDay[] }>(`/state-flags?from=${TODAY}&to=${TODAY}`)
+    const flag = (name: string) => body.days[0]?.flags?.find((candidate) => candidate.name === name)
+    expect(body.days[0]?.census).toBe(40)
+    expect(flag('database.sqlite')).toMatchObject({ sinceSchema: 3, census: 20, rate: 0.75 })
+    expect(flag('database.duckdb')).toMatchObject({ sinceSchema: 3, census: 20, rate: 0.25 })
+    expect(flag('database.unavailable')).toMatchObject({ census: 20, total: 0, rate: 0 })
   })
 
   it('withholds a day and OS family whose census is below k', async () => {

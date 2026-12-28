@@ -15,7 +15,7 @@ in the app. What the app may send, and why, is the public contract:
 - Design:
   [`docs/design/product-analytics.md`](https://github.com/shm11C3/HardwareVisualizer/blob/develop/docs/design/product-analytics.md)
 
-This repository implements the service side of contract versions 1 and 2 and
+This repository implements the service side of contract versions 1 to 3 and
 owns the service details the design leaves to it. If this README and the contract
 disagree, the contract wins and this README is the bug.
 
@@ -76,18 +76,19 @@ processes in doing so.
 
 ## Ingest: `POST /v1/batches`
 
-The body is one batch of contract v1 or v2. The JSON Schemas are
-[`schema/batch.v1.schema.json`](schema/batch.v1.schema.json) and
+The body is one batch of contract v1, v2, or v3. The JSON Schemas are
+[`schema/batch.v1.schema.json`](schema/batch.v1.schema.json),
 [`schema/batch.v2.schema.json`](schema/batch.v2.schema.json), and
-[`examples/v1/`](examples/v1) and [`examples/v2/`](examples/v2) hold example
-payloads that HardwareVisualizer's client tests serialize too. Keeping the
-schemas, the examples, and the client in step is a manual review step on both
-sides; see the pull request checklist.
+[`schema/batch.v3.schema.json`](schema/batch.v3.schema.json), and
+[`examples/v1/`](examples/v1), [`examples/v2/`](examples/v2), and
+[`examples/v3/`](examples/v3) hold example payloads that HardwareVisualizer's
+client tests serialize too. Keeping the schemas, the examples, and the client in
+step is a manual review step on both sides; see the pull request checklist.
 
 | Status | Body                                 | When                                                                                    |
 | ------ | ------------------------------------ | --------------------------------------------------------------------------------------- |
 | `202`  | `{"status":"accepted"}`              | Stored, or a batch id already seen in the last 7 days (acknowledged, not counted again) |
-| `400`  | `{"error":"invalid"}`                | Not a strict contract v1 or v2 batch                                                    |
+| `400`  | `{"error":"invalid"}`                | Not a strict contract v1, v2, or v3 batch                                               |
 | `400`  | `{"error":"outside_day_window"}`     | `installation.day` or a counter `day` is more than 2 days from the Worker's UTC date    |
 | `413`  | `{"error":"too_large"}`              | Body over 8 KiB                                                                         |
 | `415`  | `{"error":"unsupported_media_type"}` | `Content-Type` is not `application/json`                                                |
@@ -103,8 +104,9 @@ of each exclusive group; and `provider_available.*` and
 `provider_not_answered.*` are accepted only with `osFamily` `windows`.
 Each response is added to that day's quality counters by outcome.
 
-Two schema versions are published, and each pairs with one consent version:
-schema 1 with consent 1, schema 2 with consent 2. Any other pair is `invalid`.
+Three schema versions are published, and each pairs with one consent version:
+schema 1 with consent 1, schema 2 with consent 2, schema 3 with consent 3. Any
+other pair is `invalid`.
 A batch is validated against its own version. Schema 1 batches are accepted
 exactly as before, and a schema 1 batch that carries a flag or a Product Event
 introduced by schema 2 (`provider_not_answered.*`,
@@ -112,7 +114,10 @@ introduced by schema 2 (`provider_not_answered.*`,
 provider (`pawnio_cpu`, `superio`), exactly one flag among
 `provider_available.<provider>` and `provider_not_answered.<provider>.*`: none
 or two is `invalid`. A schema 1 Windows set may still leave `provider_available`
-out.
+out. From schema 3, a `flags` array on every OS family holds exactly one of
+`database.sqlite`, `database.duckdb`, and `database.unavailable`: the database
+the app keeps its history in, or neither when it could not open one. An older
+batch that carries one is `invalid`.
 
 The `application/json` requirement is what keeps web pages out. A browser sends
 `text/plain`, form, and multipart bodies to another origin without a CORS
