@@ -413,7 +413,7 @@ describe('retention', () => {
       '2027-01-10',
       '2026-12',
     )
-    expect(response.versionChangeMonths).toEqual([])
+    expect(response.versionChangeMonths).toEqual(['2026-12'])
     expect(response.cohorts).toEqual([
       {
         cohort: '2026-12',
