@@ -268,7 +268,7 @@ export const DAY_WINDOW_DAYS = 2
 /**
  * UTC months in which a new contract version shipped. Installations pause
  * until they renew consent, so those months are labeled in the retention
- * table. Consent version 2 is the first change; its month is added here when
- * the release that sends it ships.
+ * table. Add a month when the release that sends a new version ships:
+ * HardwareVisualizer v1.14.0 (2026-12) went from version 1 to version 3.
  */
-export const CONTRACT_VERSION_CHANGE_MONTHS: readonly string[] = []
+export const CONTRACT_VERSION_CHANGE_MONTHS: readonly string[] = ['2026-12']
